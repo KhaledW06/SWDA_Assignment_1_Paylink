@@ -133,6 +133,12 @@ between configurable dates), agent commission 40% of fee, fraud rules (daily lim
 5,000 EGP basic / 30,000 verified, more than 5 payments in 60 s blocks the account
 for 10 minutes, blocked account), notification retry 3 times then "undelivered",
 reconciliation difference report, audit log.
+Completed, Rejected and Refunded are final states. Failed is NOT final: its only
+transition is Failed -> Refunded. Each concrete state class may only allow the
+transitions in this list:Initiated,FundsHeld,Rejected,SentToBiller,Completed,Failed,Unknown,Refunded.
+(customer-requested refund of a completed payment) must NOT be a payment
+state transition. Model it as a separate RefundRequest class plus a REFUND ledger
+entry; the Payment stays Completed.
 
 CONSTRAINTS:
 - Do not create a class unless you can state its responsibility in one sentence.
