@@ -12,3 +12,10 @@ PayLink must also support agent commissions,
 fraud checks, notifications, and the ability to integrate new billers without modifying existing core modules.
 The goal is to make sure payments are processed correctly,
 customers' money is safe, and every transaction can be checked when needed.
+
+2. Stakeholders
+Stakeholder=>  Role and Interest
+Customers=>  Register, manage their wallets, check bill amounts, pay bills, view transaction history, and request refunds when applicable.
+
+Agents=>  Work in small shops using PayLink terminals to help customers pay their bills and earn commissions on successful payments.
+
