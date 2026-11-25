@@ -289,3 +289,98 @@ assumptions.
 
 
 
+
+
+
+
+## Entry 1 — Understanding and Expanding Functional Requirements
+
+**Context:**
+
+I provided the AI with the PayLink Year Work Project Student Brief and asked for help understanding and documenting its requirements.
+
+**Initial Prompt:**
+
+"Read the attached project brief and help me convert the functional requirements into user stories with priorities and Given/When/Then acceptance criteria."
+
+**Initial AI Response:**
+
+The AI generated the first three user stories (FR-1 to FR-3).
+
+**Correction Prompt:**
+
+"Send me the remaining requirements up to FR-28 in the same format so I can copy them into my file."
+
+**Final Result:**
+
+The AI continued generating the remaining user stories from FR-4 to FR-28, following the requirements and business rules described in the project brief.
+
+---
+
+## Entry 2 — Clarifying Payment Timeout and Retry Handling
+
+**Context:**
+
+While reviewing the payment requirements, I needed to understand how the system handles payments when the biller does not respond.
+
+**Initial Prompt:**
+
+"Explain how the system handles a payment that times out and becomes Unknown."
+
+**Initial AI Response:**
+
+The AI explained that the payment becomes Unknown after a timeout and that the system retries checking its status after 1, 5, and 15 minutes.
+
+**Follow-up Prompt:**
+
+"When does the system retry after 1, 5, and 15 minutes? Does it send a new payment request or check the status of the existing payment?"
+
+**Final Result:**
+
+The AI clarified that:
+
+1. The system waits 10 seconds for the biller's response.
+2. If there is no response, the payment becomes Unknown and the funds remain held.
+3. The system checks the status of the same payment after 1, 5, and 15 minutes.
+4. These retries do not create new payments or charge the customer again.
+5. After three retries, the payment remains Unknown and waits for reconciliation.
+
+
+
+## Entry 3 — Clarifying Daily and Single Payment Limits
+
+**Context:**
+
+While reviewing the account verification and payment limit requirements, I wanted to understand the difference between daily payment limits and single payment limits.
+
+**Initial Prompt:**
+
+"Explain the difference between the Basic and Verified account limits and the maximum amount allowed for a single payment."
+
+**AI Response:**
+
+The AI explained that the daily payment limit depends on the customer's verification level, while the single payment limit applies to each individual payment.
+
+**Follow-up Prompt:**
+
+"Does the 30,000 EGP limit for Verified accounts mean that a customer can make one payment of 30,000 EGP?"
+
+**Final Clarification:**
+
+No. The limits are separate:
+
+- Basic accounts have a daily payment limit of 5,000 EGP.
+- Verified accounts have a daily payment limit of 30,000 EGP.
+- The minimum amount for a single payment is 5 EGP.
+- The maximum amount for a single payment is 10,000 EGP.
+
+**Final Result:**
+
+The requirements were clarified to ensure that daily payment limits and single payment limits are handled separately.
+
+
+
+
+
+
+
