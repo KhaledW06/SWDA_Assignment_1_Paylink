@@ -9,9 +9,6 @@ on:
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: src/paylink-api
 
     steps:
       - name: Checkout repository
@@ -26,7 +23,11 @@ jobs:
           cache-dependency-path: src/paylink-api/pom.xml
 
       - name: Make Maven Wrapper executable
-        run: chmod +x mvnw
+        run: chmod +x src/paylink-api/mvnw
 
-      - name: Build and run tests
-        run: ./mvnw verify -B
+      - name: Run unit tests and package JAR
+        working-directory: src/paylink-api
+        run: ./mvnw package -B
+
+      - name: Build Docker image
+        run: docker build -t paylink-api:ci -f Dockerfile .
