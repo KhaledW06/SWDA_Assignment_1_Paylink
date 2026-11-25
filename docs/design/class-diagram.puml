@@ -314,21 +314,6 @@ package "Payment Processing" {
   }
 }
 
-note bottom of PaymentState
-  State diagram (the only legal transitions):
-  Initiated -> FundsHeld | Rejected
-  FundsHeld -> SentToBiller
-  SentToBiller -> Completed | Failed | Unknown
-  Unknown -> Completed | Failed
-  Failed -> Refunded
-  Completed, Rejected and Refunded are terminal (final).
-  A support-approved refund of a Completed payment (FR-27) is NOT a
-  state transition: it is a RefundRequest plus a REFUND ledger entry
-  and the Payment stays Completed.
-  Payment's named operations map one-to-one to these arrows
-  and are guarded by state.allowedNext().
-end note
-
 ' =====================================================================
 package "Biller Integration" {
 
@@ -430,13 +415,6 @@ package "Fees and Commissions" {
     + update(key : String, newValue : String, byAccountId : String)
   }
 }
-
-note bottom of FeeCalculator
-  PromotionFee is tried first (fee = 0 for its one biller
-  between its dates), then the strategy for the biller category.
-  Commission = configured rate (40 percent) of the fee.
-end note
-
 ' =====================================================================
 package "Notifications" {
 
@@ -507,14 +485,6 @@ package "Fraud Checks" {
   class VelocityRule <<ChainOfResponsibility>>
   class DailyLimitRule <<ChainOfResponsibility>>
 }
-
-note bottom of SinglePaymentLimitRule
-  Chain order: BlockedAccountRule -> SinglePaymentLimitRule
-  -> VelocityRule -> DailyLimitRule.
-  The single-payment limit sits second: it is a cheap, stateless
-  check that needs no payment history, so it runs before the
-  history-based rules. Its value comes from SystemConfig.
-end note
 
 ' =====================================================================
 package "Reconciliation" {
@@ -660,55 +630,5 @@ FraudRule ..> SystemConfig
 NotificationService ..> SystemConfig
 BillerAdapter ..> SystemConfig : timeouts
 SystemConfig ..> AuditLog : every change is logged
-
-note bottom of SystemConfig
-  Limits, fee values, commission rate, velocity window and block
-  time, retry count and biller timeouts live here, never in code.
-  Money values are parsed to exact decimals.
-end note
-
-
-note left of Wallet
-  Concurrency (hard case 4): hold() runs under a per-wallet lock
-  (SELECT ... FOR UPDATE on the wallets row). It re-reads
-  /availableBalance and appends the HOLD entry in one atomic step,
-  so two simultaneous payments cannot spend the same money and the
-  balance never goes negative.
-end note
-
-note bottom of VelocityRule
-  More than 5 payments in 60 s: the payment is rejected, the Account is
-  blocked for 10 minutes (blockUntil, values from SystemConfig) and an
-  AuditRecord is written (FR-19).
-end note
-
-note bottom of ReconciliationService
-  Hard case 7: a settlement line whose payment PayLink holds as Failed
-  becomes a Discrepancy of type StateMismatch (reviewStatus Open) for
-  support to review. Reconciliation only flags it; it never changes the
-  Payment state or the ledger for such a payment.
-end note
-
-note bottom of BillerCallback
-  Hard case 6: a repeated callback (same biller and externalEventId) is
-  still stored with duplicate = true, then ignored: no state change and
-  no ledger entry. The stored row is the log.
-end note
-
-note bottom of PaymentObserver
-  onPaymentFinished is called when a payment becomes Completed, Rejected
-  or Refunded. For Unknown the customer is only told "being processed"
-  (not final yet).
-end note
-
-note bottom of RefundRequest
-  FR-27 (Could): requested by the customer, approved by support. Approval
-  appends a REFUND ledger entry. The Payment state stays Completed.
-end note
-
-note bottom of Account
-  Table mapping for the ER diagram: Account=users, Payment=payments,
-  Wallet=wallets, LedgerEntry=ledger_entries, Discrepancy=reconciliation_items.
-end note
 
 @enduml
