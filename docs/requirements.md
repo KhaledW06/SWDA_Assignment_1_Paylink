@@ -1,0 +1,14 @@
+1. Problem Summary
+
+PayLink is a digital wallet and bill-payment backend system designed for the Egyptian market.
+It enables customers to pay bills using money stored in their digital wallets.
+Customers can initiate payments through the PayLink mobile application or through authorized agents
+operating from small shops using PayLink app.
+the system should make sure done correctly between customers, wallets, and external billers 
+The main challenges are not make the payment twice 
+managing wallet balances and held funds, handling different biller integration protocols,
+dealing with payment failures and timeouts, and reconciling PayLink records against biller settlement files.
+PayLink must also support agent commissions,
+fraud checks, notifications, and the ability to integrate new billers without modifying existing core modules.
+The goal is to make sure payments are processed correctly,
+customers' money is safe, and every transaction can be checked when needed.
