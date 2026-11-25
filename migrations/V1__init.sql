@@ -1,0 +1,45 @@
+CREATE TABLE users (
+  id BIGINT IDENTITY(1,1) PRIMARY KEY,
+  email NVARCHAR(255) NOT NULL UNIQUE,
+  full_name NVARCHAR(255) NOT NULL,
+  kyc_verified BIT NOT NULL DEFAULT 0,
+  created_at DATETIMEOFFSET NOT NULL DEFAULT SYSDATETIMEOFFSET()
+);
+
+CREATE TABLE wallets (
+  id BIGINT IDENTITY(1,1) PRIMARY KEY,
+  user_id BIGINT NOT NULL REFERENCES users(id),
+  currency NVARCHAR(10) NOT NULL DEFAULT 'EGP',
+  available_balance DECIMAL(18, 2) NOT NULL DEFAULT 0.00,
+  held_balance DECIMAL(18, 2) NOT NULL DEFAULT 0.00,
+  updated_at DATETIMEOFFSET NOT NULL DEFAULT SYSDATETIMEOFFSET(),
+  CONSTRAINT chk_available_non_negative CHECK (available_balance >= 0.00),
+  CONSTRAINT chk_held_non_negative CHECK (held_balance >= 0.00)
+);
+
+CREATE TABLE billers (
+  id BIGINT IDENTITY(1,1) PRIMARY KEY,
+  code NVARCHAR(64) NOT NULL UNIQUE,
+  name NVARCHAR(255) NOT NULL,
+  active BIT NOT NULL DEFAULT 1
+);
+
+CREATE TABLE payments (
+  id BIGINT IDENTITY(1,1) PRIMARY KEY,
+  user_id BIGINT NOT NULL REFERENCES users(id),
+  biller_id BIGINT NOT NULL REFERENCES billers(id),
+  amount DECIMAL(18, 2) NOT NULL,
+  fee_amount DECIMAL(18, 2) NOT NULL DEFAULT 0.00,
+  state NVARCHAR(32) NOT NULL,
+  created_at DATETIMEOFFSET NOT NULL DEFAULT SYSDATETIMEOFFSET(),
+  CONSTRAINT chk_payment_amount_positive CHECK (amount > 0.00)
+);
+
+CREATE TABLE ledger_entries (
+  id BIGINT IDENTITY(1,1) PRIMARY KEY,
+  wallet_id BIGINT NOT NULL REFERENCES wallets(id),
+  payment_id BIGINT NULL REFERENCES payments(id),
+  entry_type NVARCHAR(32) NOT NULL,
+  amount DECIMAL(18, 2) NOT NULL,
+  created_at DATETIMEOFFSET NOT NULL DEFAULT SYSDATETIMEOFFSET()
+);
