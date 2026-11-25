@@ -1,0 +1,129 @@
+@startuml
+title PayLink - Use-Case Diagram
+left to right direction
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam usecase {
+  BackgroundColor<<Must>> #D5E8D4
+  BorderColor<<Must>> #82B366
+  BackgroundColor<<Should>> #DAE8FC
+  BorderColor<<Should>> #6C8EBF
+  BackgroundColor<<Could>> #F8CECC
+  BorderColor<<Could>> #B85450
+}
+
+actor Customer
+actor Agent
+actor "Support Employee" as Support
+actor Admin
+actor Scheduler
+actor "External Billers\n(ElectroCo, AquaCo,\nTopUpNet, NetCo)" as Billers <<external>>
+
+rectangle "PayLink Backend" {
+
+  package "Accounts and Wallet" {
+    usecase "Register and verify\n(FR-1)" as UC1 <<Must>>
+    usecase "Upgrade to verified\n(FR-2)" as UC2 <<Should>>
+    usecase "View balance\nand history (FR-3)" as UC3 <<Must>>
+    usecase "Top up wallet\n(FR-4)" as UC4 <<Must>>
+    usecase "Write audit log\n(FR-25)" as UC5 <<Must>>
+  }
+
+  package "Biller Catalog" {
+    usecase "Manage billers\nand services (FR-6)" as UC6 <<Must>>
+    usecase "View billers\nand fields (FR-7)" as UC7 <<Must>>
+  }
+
+  package "Payment Processing" {
+    usecase "Run bill inquiry\n(FR-8)" as UC8 <<Must>>
+    usecase "Pay a bill\n(FR-9, FR-10, FR-11)" as UC9 <<Must>>
+    usecase "Pay on behalf of customer\n(FR-17)" as UC10 <<Should>>
+    usecase "Hold funds\n(FR-5, FR-12)" as UC11 <<Must>>
+    usecase "Handle unknown payment\n(FR-13)" as UC12 <<Must>>
+    usecase "Release hold of\nfailed payment (FR-12)" as UC13 <<Must>>
+    usecase "Request refund\n(FR-27)" as UC14 <<Could>>
+    usecase "Approve refund\n(FR-27)" as UC15 <<Could>>
+    usecase "Search payment\nand history (FR-20)" as UC16 <<Must>>
+  }
+
+  package "Biller Integration" {
+    usecase "Call biller\n(FR-15)" as UC17 <<Must>>
+    usecase "Receive callback,\nignore duplicates (FR-14)" as UC18 <<Must>>
+  }
+
+  package "Fees and Commissions" {
+    usecase "Calculate fee\n(FR-16)" as UC19 <<Must>>
+    usecase "Edit fees and limits\n(FR-24)" as UC20 <<Should>>
+  }
+
+  package "Fraud Checks" {
+    usecase "Run fraud checks\n(FR-18, FR-19)" as UC21 <<Must>>
+    usecase "Block / unblock account\n(FR-21)" as UC22 <<Should>>
+  }
+
+  package "Notifications" {
+    usecase "Notify customer\n(FR-22, FR-23)" as UC23 <<Must>>
+  }
+
+  package "Reconciliation" {
+    usecase "Reconcile settlement file\n(FR-26)" as UC24 <<Should>>
+    usecase "View daily totals\n(FR-28)" as UC25 <<Could>>
+  }
+}
+
+' Primary actors
+Customer -- UC1
+Customer -- UC2
+Customer -- UC3
+Customer -- UC4
+Customer -- UC7
+Customer -- UC8
+Customer -- UC9
+Customer -- UC14
+
+Agent -- UC4
+Agent -- UC7
+Agent -- UC8
+Agent -- UC10
+
+Support -- UC2
+Support -- UC16
+Support -- UC22
+Support -- UC15
+Support -- UC24
+
+Admin -- UC6
+Admin -- UC20
+Admin -- UC25
+
+Scheduler -- UC12
+Scheduler -- UC24
+
+' Include: always happens
+UC10 ..> UC9 : <<include>>
+UC9 ..> UC19 : <<include>>
+UC9 ..> UC21 : <<include>>
+UC9 ..> UC11 : <<include>>
+UC9 ..> UC17 : <<include>>
+UC9 ..> UC23 : <<include>>
+UC8 ..> UC19 : <<include>>
+
+UC9 ..> UC5 : <<include>>
+UC4 ..> UC5 : <<include>>
+UC13 ..> UC5 : <<include>>
+UC15 ..> UC5 : <<include>>
+UC22 ..> UC5 : <<include>>
+UC6 ..> UC5 : <<include>>
+UC20 ..> UC5 : <<include>>
+
+' Extend: optional behaviour
+UC12 ..> UC9 : <<extend>>
+UC13 ..> UC9 : <<extend>>
+UC18 ..> UC12 : <<extend>>
+
+' External billers
+UC8 -- Billers
+UC17 -- Billers
+UC18 -- Billers
+UC24 -- Billers
+@enduml
