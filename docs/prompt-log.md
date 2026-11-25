@@ -291,131 +291,73 @@ assumptions.
 
 
 
+# AI Prompt Log
 
+### Prompt 1 (Functional Requirements):
 
+**ROLE:** You are a business analyst experienced in digital payment systems.
 
-## Entry 1: Understanding and Expanding Functional Requirements
+**TASK:** Convert the PayLink functional requirements into clear user stories with acceptance criteria.
 
-**Objective:** Convert the project requirements into clear and structured user stories.
+**INPUT:** Use the PayLink Student Brief as the main source of requirements.
 
-### Prompt
+**CONSTRAINTS:**
+- Do not invent requirements or business rules.
+- Cover all functional requirements from FR-1 to FR-28.
+- Keep the original meaning of each requirement.
+- Identify unclear requirements instead of making assumptions.
 
-**Role:**
-Act as a Senior Business Analyst with experience in digital payment systems.
-
-**Context:**
-I am working on PayLink, a digital wallet and bill payment backend in Egypt. The system allows customers to pay electricity, water, internet, and mobile bills through the platform. The project requirements are described in the provided Student Brief.
-
-**Constraints:**
-- Use only the information provided in the Student Brief.
-- Do not invent additional features or business rules.
-- Preserve the meaning of the original requirements.
-- If a requirement is unclear, identify it instead of making assumptions.
-- Make sure the user stories cover the different system functionalities.
-
-**Output Format:**
-Convert the functional requirements into user stories using the following structure:
+**EXPECTED OUTPUT:**
+For each requirement, provide:
 - Requirement ID
 - User Story
 - Priority
 - Acceptance Criteria using Given/When/Then format.
 
-**Example:**
-
-Requirement: Customers can check their wallet balance.
-
-User Story: As a customer, I want to check my wallet balance so that I know how much money is available.
-
-Acceptance Criteria:
-
-Given that I am logged in,  
-When I request my wallet balance,  
-Then the system displays my available balance.
-
-### Follow-up Interaction
-
-The initial response covered only a few requirements. I asked the AI to continue and cover the remaining functional requirements up to FR-28, following the same structure and level of detail.
-
 ---
 
-## Entry 2: Clarifying Payment Timeout and Retry Handling
+### Prompt 2 (Payment Timeout and Retry Handling):
 
-**Objective:** Understand how the system handles payment timeouts and retries without creating duplicate payments.
+**ROLE:** You are a backend engineer experienced in payment processing systems.
 
-### Prompt
+**TASK:** Explain how PayLink handles payment timeouts and retry attempts.
 
-**Role:**
-Act as a Senior Backend Engineer specialized in payment processing systems and distributed transactions.
+**INPUT:** The Student Brief specifies a 10-second biller timeout. If no response is received, the payment status becomes `Unknown`, with retries after 1, 5, and 15 minutes.
 
-**Context:**
-According to the PayLink Student Brief, if a biller does not respond within 10 seconds, the payment status becomes `Unknown`. The system must retry checking the payment status after specific intervals.
-
-**Constraints:**
-- Follow the timeout and retry rules described in the Student Brief.
-- Do not treat a retry as a new payment request.
+**CONSTRAINTS:**
+- Do not treat retries as new payment requests.
 - Do not assume that an `Unknown` payment has failed.
-- Explain how the system avoids duplicate charges.
-- Distinguish between checking an existing payment and initiating a new payment.
+- Explain what happens to the customer's held funds.
+- Follow the retry rules in the Student Brief.
 
-**Output Format:**
-Explain the process step by step, including:
-1. What happens when the biller does not respond within 10 seconds.
-2. What happens to the customer's held funds.
-3. When the system performs the retry attempts.
-4. What happens after all retry attempts are exhausted.
-
-**Example:**
-
-If a payment times out after 10 seconds, its status becomes `Unknown`. The system checks the same payment again after 1, 5, and 15 minutes instead of creating a new payment.
-
-### Follow-up Interaction
-
-I asked the AI to clarify whether the retries create new payment transactions or simply check the status of the original payment.
-
-The clarification established that retries must operate on the same payment, preventing duplicate charges.
+**EXPECTED OUTPUT:**
+A simple step-by-step explanation covering:
+- What happens after the 10-second timeout.
+- What happens to the held funds.
+- When retry attempts happen.
+- What happens after the third retry.
 
 ---
 
-## Entry 3: Clarifying Daily and Single Payment Limits
+### Prompt 3 (Daily and Single Payment Limits):
 
-**Objective:** Understand the difference between the daily transaction limit and the maximum amount allowed for a single payment.
+**ROLE:** You are a business analyst experienced in digital wallet systems.
 
-### Prompt
+**TASK:** Explain the difference between daily transaction limits and single-payment limits in PayLink.
 
-**Role:**
-Act as a Business Analyst experienced in digital wallets and financial transaction rules.
+**INPUT:** The Student Brief defines:
+- Basic user daily limit: 5,000 EGP.
+- Verified user daily limit: 30,000 EGP.
+- Minimum single payment: 5 EGP.
+- Maximum single payment: 10,000 EGP.
 
-**Context:**
-The PayLink Student Brief defines the following limits:
-- Basic users have a daily transaction limit of 5,000 EGP.
-- Verified users have a daily transaction limit of 30,000 EGP.
-- The minimum amount for a single payment is 5 EGP.
-- The maximum amount for a single payment is 10,000 EGP.
-
-**Constraints:**
-- Use only the limits specified in the Student Brief.
+**CONSTRAINTS:**
 - Do not confuse daily limits with single-payment limits.
-- Do not assume that the daily limit applies to each individual transaction.
-- Explain the difference using a practical example.
+- Use only the values provided in the Student Brief.
+- Do not introduce additional limits.
 
-**Output Format:**
-Provide:
-1. A clear explanation of each limit.
-2. A comparison between Basic and Verified users.
-3. A numerical example showing how multiple payments affect the remaining daily limit.
-
-**Example:**
-
-A Verified user has a daily limit of 30,000 EGP, but cannot make a single payment exceeding 10,000 EGP.
-
-The user may make multiple payments during the day, provided that the total does not exceed the daily limit.
-
-### Follow-up Interaction
-
-I asked the AI whether the 30,000 EGP limit for Verified users applies to one payment or to all payments made during the day.
-
-The clarification confirmed that 30,000 EGP is the daily limit, while 10,000 EGP is the maximum amount for a single payment.
-
----
-
+**EXPECTED OUTPUT:**
+- Explain each limit clearly.
+- Show the difference between the two types of limits.
+- Provide a simple numerical example for a Basic user and a Verified user.
 
