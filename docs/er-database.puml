@@ -1,0 +1,364 @@
+@startuml
+title PayLink - Database ER diagram (IE / crow's-foot notation, PostgreSQL types)
+hide circle
+skinparam linetype ortho
+skinparam shadowing false
+
+' ============================ Accounts and Wallet ============================
+entity users {
+  * user_id : UUID <<PK>>
+  --
+  * phone_number : VARCHAR(20) UNIQUE
+  * full_name : VARCHAR(100)
+  * credential_hash : VARCHAR(255)
+  * role : VARCHAR(20)
+  * verification_level : VARCHAR(10)
+  * status : VARCHAR(10)
+  blocked_until : TIMESTAMPTZ
+  * created_at : TIMESTAMPTZ
+  * updated_at : TIMESTAMPTZ
+  -- constraints --
+  CHECK role IN CUSTOMER, AGENT, SUPPORT_EMPLOYEE, ADMIN, SYSTEM
+  CHECK verification_level IN BASIC, VERIFIED
+  CHECK status IN ACTIVE, BLOCKED
+  blocked_until NULL with status BLOCKED = manual block
+}
+
+entity wallets {
+  * wallet_id : UUID <<PK>>
+  --
+  * user_id : UUID UNIQUE <<FK>>
+  * currency : CHAR(3) DEFAULT 'EGP'
+  * version : BIGINT DEFAULT 0
+  * created_at : TIMESTAMPTZ
+  -- constraints --
+  CHECK currency = 'EGP'
+  NO balance column (see ledger_entries)
+  the wallets row is the lock target: hold() runs SELECT ... FOR UPDATE
+  on it (or checks version), so two simultaneous payments cannot both
+  spend the same money
+}
+
+entity ledger_entries {
+  * entry_id : BIGINT <<PK>> (identity)
+  --
+  * wallet_id : UUID <<FK>>
+  payment_id : UUID <<FK>>
+  idempotency_key_id : UUID UNIQUE <<FK>>
+  * entry_type : VARCHAR(12)
+  * amount : NUMERIC(19,2)
+  * available_delta : NUMERIC(19,2)
+  * held_delta : NUMERIC(19,2)
+  * reason : VARCHAR(255)
+  * created_at : TIMESTAMPTZ
+  -- constraints --
+  APPEND-ONLY: no updated_at, UPDATE and DELETE revoked
+  CHECK amount > 0
+  CHECK entry_type IN TOPUP, HOLD, RELEASE, CHARGE, FEE_INCOME, COMMISSION, REFUND
+  CHECK deltas by type: TOPUP/FEE_INCOME/COMMISSION/REFUND (+amount, 0)
+  CHECK HOLD (-amount, +amount), RELEASE (+amount, -amount), CHARGE (0, -amount)
+  UNIQUE (payment_id, entry_type)
+  idempotency_key_id is set only on TOPUP entries
+}
+
+note right of ledger_entries
+  Balances are never stored. Per wallet:
+  availableBalance = SUM(available_delta)
+  heldBalance = SUM(held_delta)
+  (read-only view, not a table).
+  Fee income is a FEE_INCOME entry on the System user's wallet.
+  Commission is a COMMISSION entry on the agent's wallet.
+end note
+
+' ============================ Biller Catalog ============================
+entity billers {
+  * biller_id : UUID <<PK>>
+  --
+  * name : VARCHAR(100) UNIQUE
+  * category : VARCHAR(20)
+  * adapter_key : VARCHAR(50)
+  * enabled : BOOLEAN DEFAULT TRUE
+  * created_at : TIMESTAMPTZ
+  * updated_at : TIMESTAMPTZ
+  -- constraints --
+  CHECK category IN ELECTRICITY, WATER, MOBILE_TOPUP, INTERNET
+}
+
+entity biller_services {
+  * service_id : UUID <<PK>>
+  --
+  * biller_id : UUID <<FK>>
+  * code : VARCHAR(50)
+  * min_amount : NUMERIC(19,2)
+  * max_amount : NUMERIC(19,2)
+  * name : VARCHAR(100)
+  * enabled : BOOLEAN DEFAULT TRUE
+  * created_at : TIMESTAMPTZ
+  * updated_at : TIMESTAMPTZ
+  -- constraints --
+  UNIQUE (biller_id, code)
+  CHECK min_amount > 0 AND max_amount >= min_amount
+}
+
+entity biller_service_fields {
+  * field_id : UUID <<PK>>
+  --
+  * service_id : UUID <<FK>>
+  * field_name : VARCHAR(50)
+  * label : VARCHAR(100)
+  * data_type : VARCHAR(10)
+  * is_required : BOOLEAN DEFAULT TRUE
+  validation_pattern : VARCHAR(200)
+  * sort_order : SMALLINT
+  * created_at : TIMESTAMPTZ
+  -- constraints --
+  UNIQUE (service_id, field_name)
+}
+
+' ============================ Payment Processing ============================
+entity payments {
+  * payment_id : UUID <<PK>>
+  --
+  * reference : VARCHAR(30) UNIQUE
+  * wallet_id : UUID <<FK>>
+  * service_id : UUID <<FK>>
+  * idempotency_key_id : UUID UNIQUE <<FK>>
+  agent_user_id : UUID <<FK>>
+  * bill_inputs : JSONB
+  * amount : NUMERIC(19,2)
+  * fee_amount : NUMERIC(19,2)
+  * agent_commission : NUMERIC(19,2) DEFAULT 0
+  * state : VARCHAR(12)
+  biller_reference : VARCHAR(100)
+  failure_reason : VARCHAR(255)
+  * retry_count : SMALLINT DEFAULT 0
+  next_retry_at : TIMESTAMPTZ
+  * created_at : TIMESTAMPTZ
+  * updated_at : TIMESTAMPTZ
+  -- constraints --
+  CHECK amount > 0, fee_amount >= 0, agent_commission >= 0
+  CHECK state IN Initiated, FundsHeld, Rejected, SentToBiller,
+  Completed, Failed, Unknown, Refunded
+  INDEX (biller_reference), INDEX (state, next_retry_at)
+}
+
+entity payment_state_history {
+  * history_id : BIGINT <<PK>> (identity)
+  --
+  * payment_id : UUID <<FK>>
+  from_state : VARCHAR(12)
+  * to_state : VARCHAR(12)
+  * reason : VARCHAR(255)
+  * changed_at : TIMESTAMPTZ
+  -- constraints --
+  APPEND-ONLY
+  from_state NULL only for the first row (NULL to Initiated)
+  CHECK (from_state, to_state) IN the 9 legal transitions only:
+  Initiated-FundsHeld, Initiated-Rejected, FundsHeld-SentToBiller,
+  SentToBiller-Completed, SentToBiller-Failed, SentToBiller-Unknown,
+  Unknown-Completed, Unknown-Failed, Failed-Refunded
+}
+
+entity idempotency_keys {
+  * idempotency_key_id : UUID <<PK>>
+  --
+  * user_id : UUID <<FK>>
+  * idem_key : VARCHAR(100)
+  * scope : VARCHAR(10)
+  * request_fingerprint : CHAR(64)
+  * created_at : TIMESTAMPTZ
+  -- constraints --
+  UNIQUE (user_id, idem_key)
+  CHECK scope IN PAYMENT, TOPUP
+}
+
+' ============================ Biller Integration ============================
+entity biller_callbacks {
+  * callback_id : UUID <<PK>>
+  --
+  * biller_id : UUID <<FK>>
+  payment_id : UUID <<FK>>
+  * external_event_id : VARCHAR(100)
+  * payment_reference : VARCHAR(30)
+  * outcome : VARCHAR(20)
+  * payload_hash : CHAR(64)
+  * is_duplicate : BOOLEAN DEFAULT FALSE
+  * received_at : TIMESTAMPTZ
+  -- constraints --
+  UNIQUE (biller_id, external_event_id) WHERE is_duplicate = FALSE (partial index)
+  a repeated callback is still INSERTED (this row is the log) with
+  is_duplicate = TRUE and is then ignored: no state change, no ledger entry
+}
+
+' ============================ Fees and Commissions ============================
+entity promotions {
+  * promotion_id : UUID <<PK>>
+  --
+  * biller_id : UUID <<FK>>
+  * starts_on : DATE
+  * ends_on : DATE
+  * enabled : BOOLEAN DEFAULT TRUE
+  * created_at : TIMESTAMPTZ
+  * updated_at : TIMESTAMPTZ
+  -- constraints --
+  CHECK ends_on >= starts_on
+}
+
+entity system_configs {
+  * config_key : VARCHAR(100) <<PK>>
+  --
+  * value_type : VARCHAR(10)
+  decimal_value : NUMERIC(19,4)
+  text_value : VARCHAR(255)
+  description : VARCHAR(255)
+  * updated_by : UUID <<FK>>
+  * created_at : TIMESTAMPTZ
+  * updated_at : TIMESTAMPTZ
+  -- constraints --
+  CHECK value_type IN DECIMAL, TEXT
+  CHECK exactly one of decimal_value, text_value is set, matching value_type
+}
+
+' ============================ Notifications ============================
+entity notifications {
+  * notification_id : UUID <<PK>>
+  --
+  * user_id : UUID <<FK>>
+  payment_id : UUID <<FK>>
+  * template_code : VARCHAR(50) <<FK>>
+  * channel : VARCHAR(5)
+  * body : VARCHAR(500)
+  * status : VARCHAR(12)
+  * attempts : SMALLINT DEFAULT 0
+  last_attempt_at : TIMESTAMPTZ
+  * created_at : TIMESTAMPTZ
+  * updated_at : TIMESTAMPTZ
+  -- constraints --
+  CHECK channel IN SMS, EMAIL, PUSH
+  CHECK status IN PENDING, SENT, UNDELIVERED
+  CHECK attempts >= 0 (max attempts is a system_configs value)
+}
+
+' ============================ Reconciliation ============================
+entity reconciliation_reports {
+  * report_id : UUID <<PK>>
+  --
+  * biller_id : UUID <<FK>>
+  * business_date : DATE
+  * settlement_file_name : VARCHAR(255)
+  * settlement_file_checksum : CHAR(64)
+  * paylink_count : INTEGER
+  * paylink_total : NUMERIC(19,2)
+  * fees_total : NUMERIC(19,2)
+  * settlement_count : INTEGER
+  * settlement_total : NUMERIC(19,2)
+  * difference_count : INTEGER DEFAULT 0
+  * created_at : TIMESTAMPTZ
+  -- constraints --
+  UNIQUE (biller_id, business_date)
+}
+
+entity reconciliation_items {
+  * item_id : UUID <<PK>>
+  --
+  * report_id : UUID <<FK>>
+  payment_id : UUID <<FK>>
+  * item_type : VARCHAR(25)
+  biller_reference : VARCHAR(100)
+  paylink_amount : NUMERIC(19,2)
+  settlement_amount : NUMERIC(19,2)
+  paylink_state : VARCHAR(12)
+  * review_status : VARCHAR(10) DEFAULT 'OPEN'
+  reviewed_by : UUID <<FK>>
+  reviewed_at : TIMESTAMPTZ
+  * created_at : TIMESTAMPTZ
+  -- constraints --
+  CHECK item_type IN MISSING_IN_SETTLEMENT, MISSING_IN_PAYLINK, AMOUNT_MISMATCH, STATE_MISMATCH
+  CHECK review_status IN OPEN, REVIEWED
+  STATE_MISMATCH = the settlement lists a payment PayLink holds as Failed (hard case 7);
+  it is only flagged for support, never auto-resolved
+}
+
+entity refund_requests {
+  * refund_id : UUID <<PK>>
+  --
+  * payment_id : UUID <<FK>>
+  * requested_by : UUID <<FK>>
+  approved_by : UUID <<FK>>
+  * reason : VARCHAR(255)
+  * status : VARCHAR(10)
+  refund_ledger_entry_id : BIGINT UNIQUE <<FK>>
+  * created_at : TIMESTAMPTZ
+  decided_at : TIMESTAMPTZ
+  -- constraints --
+  CHECK status IN REQUESTED, APPROVED, REJECTED
+  FR-27 (Could): approval appends a REFUND ledger entry; the payment stays Completed
+}
+
+entity notification_templates {
+  * template_code : VARCHAR(50) <<PK>>
+  --
+  * channel : VARCHAR(5)
+  * text_pattern : VARCHAR(500)
+  * enabled : BOOLEAN DEFAULT TRUE
+  * updated_at : TIMESTAMPTZ
+  -- constraints --
+  CHECK channel IN SMS, EMAIL, PUSH
+}
+
+' ============================ Audit ============================
+entity audit_logs {
+  * audit_id : BIGINT <<PK>> (identity)
+  --
+  * actor_user_id : UUID <<FK>>
+  * occurred_at : TIMESTAMPTZ
+  * action : VARCHAR(50)
+  * target_type : VARCHAR(30)
+  * target_id : VARCHAR(64)
+  * reason : VARCHAR(255)
+  details : JSONB
+  ledger_entry_id : BIGINT UNIQUE <<FK>>
+  -- constraints --
+  APPEND-ONLY: who = actor_user_id, when = occurred_at,
+  what = action + target + details, why = reason
+  ledger_entry_id is set for every money movement
+}
+
+' ============================ Relationships ============================
+users ||--o| wallets : owns
+wallets ||--o{ ledger_entries : "has entries"
+wallets ||--o{ payments : "funds"
+payments |o--o{ ledger_entries : "moves money for"
+payments ||--|{ payment_state_history : "state log"
+biller_services ||--o{ payments : "paid through"
+billers ||--|{ biller_services : offers
+biller_services ||--o{ biller_service_fields : requires
+billers ||--o{ promotions : "may have"
+billers ||--o{ biller_callbacks : sends
+payments |o--o{ biller_callbacks : "answered by"
+users ||--o{ idempotency_keys : sends
+idempotency_keys ||--o| payments : "identifies"
+idempotency_keys ||--o| ledger_entries : "identifies top-up"
+users ||--o{ notifications : receives
+payments |o--o{ notifications : "triggers"
+billers ||--o{ reconciliation_reports : "reconciled in"
+reconciliation_reports ||--o{ reconciliation_items : lists
+payments |o--o{ reconciliation_items : "differs in"
+users ||--o{ audit_logs : "acts in"
+ledger_entries |o--o| audit_logs : "audited by"
+users ||--o{ system_configs : "last edited by"
+users |o--o{ payments : "started by agent"
+payments ||--o{ refund_requests : "refund asked for"
+users ||--o{ refund_requests : "requested by"
+users |o--o{ refund_requests : "approved by"
+ledger_entries |o--o| refund_requests : "REFUND entry"
+notification_templates ||--o{ notifications : "text from"
+users |o--o{ reconciliation_items : "reviewed by"
+
+note bottom of payments
+  FR-20: support searches by payments.reference (UNIQUE) and reads the full history
+  from payment_state_history, ledger_entries and audit_logs.
+  FR-28: daily totals (payments, fees earned, commissions paid, failures per biller)
+  are computed from payments and ledger_entries; no extra table is needed.
+end note
+@enduml
