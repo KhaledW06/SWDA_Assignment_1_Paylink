@@ -87,7 +87,10 @@ INPUT (the flow):
 1. Login and limits: identify the customer and check verification level (basic max
    5,000 EGP/day).
 2. Bill inquiry: customer enters meter number; PayLink asks ElectroCo; shows 350.00 EGP.
-3. Fee and total: add 2.50 EGP service fee, total 352.50 EGP.
+3. Fee and total: after the inquiry, PayLink calculates the fee and RETURNS
+   amount 350.00, fee 2.50 and total 352.50 to the customer BEFORE any pay request.
+   The pay request is a separate later message carrying the idempotency key, and the
+   server recalculates the fee when paying.
 4. Fraud checks: daily limit, number of payments in last minute, blocked account.
 5. Hold the money: 352.50 EGP moves from available to held balance (not spent).
 6. Call the biller with a unique reference (and the idempotency key).
