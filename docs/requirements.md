@@ -562,3 +562,73 @@ Commissions paid.
 Failed payments per biller.
 
 
+4. Non-Functional Requirements (NFRs)
+
+NFR-1 — Correctness
+
+Requirement:
+
+The system must process payments correctly and prevent duplicate charges and negative wallet balances, even when multiple requests happen at the same time.
+
+Measurement:
+
+Zero duplicate charges during duplicate request tests.
+
+Zero negative wallet balances during concurrency tests.
+
+NFR-2 — Performance
+
+Requirement:
+
+The system must handle a high number of payment requests without significant performance problems.
+
+Measurement:
+
+The system must sustain at least 100 payments per second for 1 minute when tested against the mock billers.
+
+NFR-3 — Resilience
+
+Requirement:
+
+The failure of one biller must not affect payments made through other billers.
+
+Measurement:
+
+When one mock biller is unavailable, the system must continue processing payments through the other available billers.
+
+NFR-4 — Modifiability
+
+Requirement:
+
+The system must allow new billers to be added without changing existing system modules.
+
+Measurement:
+
+Adding a new biller must require changes only to the Biller Integration module and its configuration.
+
+Existing modules must remain unchanged.
+
+NFR-5 — Auditability
+
+Requirement:
+
+The system must record all money movements and admin actions in an audit log to make them traceable.
+
+Measurement:
+
+100% of money movements must have an audit record.
+
+Each audit record must include who performed the action, when it happened, and why it happened.
+
+NFR-6 — Testability
+
+Requirement:
+
+The system must be designed in a way that allows its business logic to be tested easily and reliably.
+
+Measurement:
+
+The domain logic must achieve at least 70% line coverage.
+
+Test coverage must be measured and reported through the CI pipeline.
+
