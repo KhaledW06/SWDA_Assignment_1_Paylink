@@ -1,0 +1,19 @@
+# Environment & secrets
+.env
+*.local
+
+# Java / Maven build artifacts
+target/
+*.class
+*.jar
+*.war
+*.ear
+.mvn/timing.properties
+.mvn/wrapper/maven-wrapper.jar
+
+# IDEs & OS files
+.vscode/
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
