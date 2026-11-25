@@ -119,12 +119,164 @@ CONSTRAINTS:
 EXPECTED OUTPUT: 1) one PlantUML block; 2) a table mapping each of the 9 steps to
 the message numbers in the diagram; 3) assumptions.
 
+------------------------------------------------------------------------------------------------------------------------------------------------------------
+3A : classes reviewable table
 
+ROLE: You are designing the domain model for PayLink.
 
+TASK: Propose the MINIMUM set of domain classes needed, grouped by module.
 
+INPUT: Requirements FR-1 to FR-28 (summarised in the header), the 8 payment states,
+the fee rules (fixed 2.50 EGP for electricity/water; 1.5% min 1 EGP for mobile; tiered
+2 EGP up to 200 EGP, 4 EGP above for internet; promotion = fee 0 for one chosen biller
+between configurable dates), agent commission 40% of fee, fraud rules (daily limit
+5,000 EGP basic / 30,000 verified, more than 5 payments in 60 s blocks the account
+for 10 minutes, blocked account), notification retry 3 times then "undelivered",
+reconciliation difference report, audit log.
 
+CONSTRAINTS:
+- Do not create a class unless you can state its responsibility in one sentence.
+- No UI, controller, database or framework classes.
+- Required pattern hooks: State (payment), Strategy (fees), Adapter (billers),
+  Chain of Responsibility (fraud checks). Optional only if tied to a requirement:
+  Factory (create biller adapter), Observer (notifications), Command (retries).
+- Wallet must have SEPARATE availableBalance and heldBalance as DERIVED values
+  computed from immutable LedgerEntry objects. Never a settable balance field.
+- All amounts use a Money type wrapping an exact decimal.
 
+EXPECTED OUTPUT: Table: Module | Class | Responsibility | Key attributes | Key
+operations | Requirement ids. Then up to 12 key relationships with multiplicities.
+Then assumptions, and any class you were unsure about.
 
+3B : puml class diagram : 
+
+Using the table you just produced (apply my corrections: [list them]), write the
+PlantUML class diagram.
+
+CONSTRAINTS:
+- One package per module using the exact module names.
+- Show visibility, types and multiplicities. Money attributes use type Money (exact
+  decimal), never float/double.
+- Wallet: show /availableBalance and /heldBalance as derived (UML "/" notation).
+  LedgerEntry: <<immutable>>, no setters, with type (e.g. TOPUP, HOLD, RELEASE,
+  CHARGE, FEE_INCOME, COMMISSION, REFUND), amount, createdAt, reason, paymentId.
+- Payment holds a reference to a PaymentState interface with one concrete class per
+  state (8). Do not show methods that allow transitions not in the state diagram.
+- FeeStrategy interface with Fixed, Percentage, Tiered and Promotion implementations.
+- BillerAdapter interface (inquire, pay, queryStatus) with ElectroCoAdapter,
+  AquaCoAdapter, TopUpNetAdapter, NetCoAdapter (mark NetCo optional).
+- FraudRule abstract class with next-rule link and check(); concrete rules for daily
+  limit, velocity, blocked account (and single-payment limit, say where you put it).
+- Include IdempotencyRecord, PaymentStateHistory, Notification (channel, attempts,
+  status), SettlementFile, ReconciliationReport, AuditLog, SystemConfig.
+- Mark patterns with stereotypes, e.g. <<Strategy>>, <<Adapter>>.
+EXPECTED OUTPUT: One PlantUML block, then a checklist stating where each of the 28
+FRs is represented.
+
+------------------------------------------------------------------------------------------------------------------------------------------------------------
+prompt (4) sequence refund payment : 
+
+ROLE: You are an architect documenting how PayLink returns held money.
+
+TASK: Write ONE PlantUML sequence diagram with two clearly labelled scenarios.
+
+INPUT:
+Scenario A, immediate refusal: Payment is SentToBiller; biller refuses (e.g. AquaCo
+error code). Payment -> Failed. The hold is released to the wallet through a ledger
+entry (RELEASE) and the state becomes Refunded. Customer gets an SMS with a clear
+reason.
+Scenario B, delayed failure after Unknown: no answer within 10 s -> Unknown, money
+stays held. Payment is re-queried after 1, 5 and 15 minutes (Retry). Then it waits for
+reconciliation. It becomes Failed ONLY when (a) the biller later refuses (callback or
+retry), or (b) reconciliation finds no payment at the biller. Only then is the hold
+released and the payment Refunded. Show the opposite branch too: the biller later
+confirms (callback, retry or settlement file) -> Completed, no refund.
+
+CONSTRAINTS:
+- Unknown must NEVER go directly to Refunded and is never refunded automatically.
+  The path is always Unknown -> Failed -> Refunded. State this in a note.
+- Use the exact state names and only the transitions of the state diagram.
+- Show the ledger entry that returns money from heldBalance to availableBalance, the
+  audit log record, and the notification (with retry 3 times then "undelivered" shown
+  as an opt/note).
+- Participants: Payment Processing, BillerAdapter, Biller, Retry scheduler, Accounts
+  and Wallet (Ledger), Reconciliation, Notifications, AuditLog.
+- Use alt fragments labelled "Scenario A" and "Scenario B"; use autonumber.
+- Do not model customer-requested refunds of Completed payments (FR-27); the
+  payment state machine treats Completed as final.
+
+EXPECTED OUTPUT: one PlantUML block, a table of which messages cause which state
+change, and assumptions.
+
+------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+prompt 5 (payment state diagrams) : 
+ROLE: You are an architect modelling a payment life cycle that will be implemented
+with the State pattern.
+
+TASK: Write a PlantUML state diagram of a Payment.
+
+INPUT: Exactly these 9 transitions:
+1. Initiated -> FundsHeld: fraud checks pass and wallet has enough funds
+2. Initiated -> Rejected: fraud check fails or funds insufficient
+3. FundsHeld -> SentToBiller: request sent to biller
+4. SentToBiller -> Completed: biller confirms
+5. SentToBiller -> Failed: biller refuses
+6. SentToBiller -> Unknown: no answer within timeout (10 s)
+7. Unknown -> Completed: biller later confirms (callback, retry or settlement file)
+8. Unknown -> Failed: biller later refuses, or reconciliation finds no payment
+9. Failed -> Refunded: hold released to the wallet
+Final states: Completed, Rejected, Refunded.
+
+CONSTRAINTS:
+- Exactly 8 states and exactly 9 transitions, spelled exactly as above. The only
+  extra arrow allowed is the initial [*] --> Initiated.
+- Completed, Rejected and Refunded each have an arrow to [*]. Failed is NOT final.
+- No Unknown -> Refunded transition. Add a note explaining why: money is only
+  returned once the system is sure the biller did not receive it.
+- The retries (re-query after 1, 5 and 15 minutes) are NOT transitions: put them in a
+  note on Unknown, not as a self-loop.
+- Label every transition with its trigger and guard. Add a short note on each state
+  about where the money is (e.g. FundsHeld: in heldBalance).
+- Nothing else: no extra states such as Cancelled or Pending.
+
+EXPECTED OUTPUT: one PlantUML block, then a table From | Event | To marking each
+row as matching or not matching the list above, then assumptions.
+
+------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+prompt 6 (ER diagram):
+
+ROLE: You are a database designer for a financial backend.
+
+TASK: Write a PlantUML entity-relationship diagram (IE/crow's-foot notation) for a
+relational database with AT LEAST 10 tables.
+
+INPUT: Start from these tables and justify any you add or remove: users, wallets,
+ledger_entries, billers, biller_services, payments, payment_state_history,
+idempotency_keys, notifications, audit_logs, reconciliation_reports, system_configs.
+Likely additions (keep only if tied to a requirement): biller_service_fields
+(required input fields), reconciliation_items (individual differences),
+promotions (biller, start and end dates).
+
+CONSTRAINTS:
+- Every table: primary key, foreign keys, column names and types, NOT NULL and UNIQUE
+  marks, plus created_at where relevant.
+- All money columns are DECIMAL/NUMERIC with fixed precision (e.g. NUMERIC(19,2)).
+  No FLOAT, DOUBLE or REAL anywhere.
+- No overwritable balance as source of truth: wallet balances come from
+  ledger_entries. ledger_entries are append-only (no updated_at). Fee income and
+  commissions are ledger entries on the PayLink or agent wallet.
+- UNIQUE constraint for the idempotency key; UNIQUE payment reference; a way to
+  detect duplicate callbacks.
+- payment_state_history stores from_state, to_state, reason, timestamp, using the 8
+  exact state names.
+- Fee/limit values and promotions are data/config rows, not hard-coded.
+- audit_logs has who, when, what, why for every money movement and admin action.
+- Use cardinalities on every relationship. No unnecessary join tables.
+
+EXPECTED OUTPUT: one PlantUML block, a table Table | Purpose | Requirement ids, and
+assumptions.
 
 
 
