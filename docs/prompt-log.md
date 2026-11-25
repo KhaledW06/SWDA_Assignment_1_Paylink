@@ -1,5 +1,6 @@
 header prompt for diagrams (0)
 PROJECT CONTEXT (shared by all prompts)
+
 PayLink is a bill-payment and wallet backend in Egypt (like Fawry or Vodafone Cash).
 Customers pay utility bills from an EGP wallet; agents (shops with a PayLink terminal)
 can pay on behalf of customers. The system holds customers' money, so correctness
@@ -33,7 +34,6 @@ errors. No images, no draw.io.
 ---------------------------------------------------------------------------------------------------------------
 
 prompt(1) use case diagram prompt:
-[Paste the shared header above]
 
 ROLE: You are a software architect drawing the use-case view of PayLink.
 
@@ -77,7 +77,6 @@ EXPECTED OUTPUT:
 ------------------------------------------------------------------------------------------------------------
 
 prompt (2) sequence diagram : 
-[Paste the shared header]
 
 ROLE: You are an architect documenting the "pay a bill" runtime flow.
 
