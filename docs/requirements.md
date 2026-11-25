@@ -32,13 +32,18 @@ Regulators =>  Make sure financial transactions are properly recorded and follow
 FR-1 — Customer Registration
 
 Priority: Must
-User Story:
-As a customer, I want to create a PayLink account, so that I can use the wallet and bill-payment services.
-Acceptance Criteria:
-Given a customer who does not have an existing account,
-When the customer submits valid registration details,
-Then the system creates a new account and assigns the Basic verification level.
 
+User Story:
+
+As a customer, I want to create a PayLink account, so that I can use the wallet and bill-payment services.
+
+Acceptance Criteria:
+
+Given a customer who does not have an existing account,
+
+When the customer submits valid registration details,
+
+Then the system creates a new account and assigns the Basic verification level.
 
 
 
