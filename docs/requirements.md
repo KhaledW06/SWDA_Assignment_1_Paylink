@@ -632,3 +632,84 @@ The domain logic must achieve at least 70% line coverage.
 
 Test coverage must be measured and reported through the CI pipeline.
 
+
+
+
+5. Ambiguities & AI Questions Log
+
+The following questions were identified while reviewing the project requirements. Proposed decisions are listed for team discussion and confirmation.
+
+Q1 — Money Rounding
+
+Question:
+
+How should the system handle money amounts that contain more than two decimal places?
+
+Proposed Decision:
+
+All final monetary amounts in EGP should be rounded to two decimal places using one consistent rounding rule across the system. Exact decimal types must be used instead of floating-point types.
+
+Status: Pending team confirmation.
+
+Q2 — Overlapping Promotions
+
+Question:
+
+What should happen if two promotions for the same biller have overlapping start and end dates?
+
+Proposed Decision:
+
+Only one active promotion should be allowed for each biller at a time. The system should reject a new promotion if its dates overlap with an existing promotion for the same biller.
+
+Status: Pending team confirmation.
+
+Q3 — Unknown Payments After Three Retries
+
+Question:
+
+What should happen if a payment remains in the Unknown state after all three retry attempts?
+
+Proposed Decision:
+
+The payment should remain in the Unknown state and wait for reconciliation. The held funds must not be released automatically until the system confirms whether the biller received the payment.
+
+Status: Pending team confirmation.
+
+Q4 — Duplicate Callback Handling
+
+Question:
+
+What should happen if TopUpNet sends the same callback more than once?
+
+Proposed Decision:
+
+The system should process the first valid callback only. Any duplicate callback should be ignored and logged without changing the payment result again.
+
+Status: Based on the project requirements.
+
+Q5 — Biller Timeout
+
+Question:
+
+What should happen if a biller does not respond within the allowed time?
+
+Proposed Decision:
+
+For live billers, the system should use a 10-second timeout. If no response is received, the payment should move to Unknown, and the funds should remain held until the payment result is confirmed.
+
+Status: Based on the project requirements.
+
+Q6 — Agent Commission
+
+Question:
+
+When should an agent receive the commission for a payment?
+
+Proposed Decision:
+
+The agent should receive 40% of the service fee only after the payment reaches the Completed state. No commission should be credited for failed or rejected payments.
+
+Status: Based on the project requirements.
+
+
+
