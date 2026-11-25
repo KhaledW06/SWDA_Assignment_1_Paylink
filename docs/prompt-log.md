@@ -293,94 +293,129 @@ assumptions.
 
 
 
-## Entry 1 — Understanding and Expanding Functional Requirements
+
+## Entry 1: Understanding and Expanding Functional Requirements
+
+**Objective:** Convert the project requirements into clear and structured user stories.
+
+### Prompt
+
+**Role:**
+Act as a Senior Business Analyst with experience in digital payment systems.
 
 **Context:**
+I am working on PayLink, a digital wallet and bill payment backend in Egypt. The system allows customers to pay electricity, water, internet, and mobile bills through the platform. The project requirements are described in the provided Student Brief.
 
-I provided the AI with the PayLink Year Work Project Student Brief and asked for help understanding and documenting its requirements.
+**Constraints:**
+- Use only the information provided in the Student Brief.
+- Do not invent additional features or business rules.
+- Preserve the meaning of the original requirements.
+- If a requirement is unclear, identify it instead of making assumptions.
+- Make sure the user stories cover the different system functionalities.
 
-**Initial Prompt:**
+**Output Format:**
+Convert the functional requirements into user stories using the following structure:
+- Requirement ID
+- User Story
+- Priority
+- Acceptance Criteria using Given/When/Then format.
 
-"Read the attached project brief and help me convert the functional requirements into user stories with priorities and Given/When/Then acceptance criteria."
+**Example:**
 
-**Initial AI Response:**
+Requirement: Customers can check their wallet balance.
 
-The AI generated the first three user stories (FR-1 to FR-3).
+User Story: As a customer, I want to check my wallet balance so that I know how much money is available.
 
-**Correction Prompt:**
+Acceptance Criteria:
 
-"Send me the remaining requirements up to FR-28 in the same format so I can copy them into my file."
+Given that I am logged in,  
+When I request my wallet balance,  
+Then the system displays my available balance.
 
-**Final Result:**
+### Follow-up Interaction
 
-The AI continued generating the remaining user stories from FR-4 to FR-28, following the requirements and business rules described in the project brief.
+The initial response covered only a few requirements. I asked the AI to continue and cover the remaining functional requirements up to FR-28, following the same structure and level of detail.
 
 ---
 
-## Entry 2 — Clarifying Payment Timeout and Retry Handling
+## Entry 2: Clarifying Payment Timeout and Retry Handling
+
+**Objective:** Understand how the system handles payment timeouts and retries without creating duplicate payments.
+
+### Prompt
+
+**Role:**
+Act as a Senior Backend Engineer specialized in payment processing systems and distributed transactions.
 
 **Context:**
+According to the PayLink Student Brief, if a biller does not respond within 10 seconds, the payment status becomes `Unknown`. The system must retry checking the payment status after specific intervals.
 
-While reviewing the payment requirements, I needed to understand how the system handles payments when the biller does not respond.
+**Constraints:**
+- Follow the timeout and retry rules described in the Student Brief.
+- Do not treat a retry as a new payment request.
+- Do not assume that an `Unknown` payment has failed.
+- Explain how the system avoids duplicate charges.
+- Distinguish between checking an existing payment and initiating a new payment.
 
-**Initial Prompt:**
+**Output Format:**
+Explain the process step by step, including:
+1. What happens when the biller does not respond within 10 seconds.
+2. What happens to the customer's held funds.
+3. When the system performs the retry attempts.
+4. What happens after all retry attempts are exhausted.
 
-"Explain how the system handles a payment that times out and becomes Unknown."
+**Example:**
 
-**Initial AI Response:**
+If a payment times out after 10 seconds, its status becomes `Unknown`. The system checks the same payment again after 1, 5, and 15 minutes instead of creating a new payment.
 
-The AI explained that the payment becomes Unknown after a timeout and that the system retries checking its status after 1, 5, and 15 minutes.
+### Follow-up Interaction
 
-**Follow-up Prompt:**
+I asked the AI to clarify whether the retries create new payment transactions or simply check the status of the original payment.
 
-"When does the system retry after 1, 5, and 15 minutes? Does it send a new payment request or check the status of the existing payment?"
+The clarification established that retries must operate on the same payment, preventing duplicate charges.
 
-**Final Result:**
+---
 
-The AI clarified that:
+## Entry 3: Clarifying Daily and Single Payment Limits
 
-1. The system waits 10 seconds for the biller's response.
-2. If there is no response, the payment becomes Unknown and the funds remain held.
-3. The system checks the status of the same payment after 1, 5, and 15 minutes.
-4. These retries do not create new payments or charge the customer again.
-5. After three retries, the payment remains Unknown and waits for reconciliation.
+**Objective:** Understand the difference between the daily transaction limit and the maximum amount allowed for a single payment.
 
+### Prompt
 
-
-## Entry 3 — Clarifying Daily and Single Payment Limits
+**Role:**
+Act as a Business Analyst experienced in digital wallets and financial transaction rules.
 
 **Context:**
-
-While reviewing the account verification and payment limit requirements, I wanted to understand the difference between daily payment limits and single payment limits.
-
-**Initial Prompt:**
-
-"Explain the difference between the Basic and Verified account limits and the maximum amount allowed for a single payment."
-
-**AI Response:**
-
-The AI explained that the daily payment limit depends on the customer's verification level, while the single payment limit applies to each individual payment.
-
-**Follow-up Prompt:**
-
-"Does the 30,000 EGP limit for Verified accounts mean that a customer can make one payment of 30,000 EGP?"
-
-**Final Clarification:**
-
-No. The limits are separate:
-
-- Basic accounts have a daily payment limit of 5,000 EGP.
-- Verified accounts have a daily payment limit of 30,000 EGP.
+The PayLink Student Brief defines the following limits:
+- Basic users have a daily transaction limit of 5,000 EGP.
+- Verified users have a daily transaction limit of 30,000 EGP.
 - The minimum amount for a single payment is 5 EGP.
 - The maximum amount for a single payment is 10,000 EGP.
 
-**Final Result:**
+**Constraints:**
+- Use only the limits specified in the Student Brief.
+- Do not confuse daily limits with single-payment limits.
+- Do not assume that the daily limit applies to each individual transaction.
+- Explain the difference using a practical example.
 
-The requirements were clarified to ensure that daily payment limits and single payment limits are handled separately.
+**Output Format:**
+Provide:
+1. A clear explanation of each limit.
+2. A comparison between Basic and Verified users.
+3. A numerical example showing how multiple payments affect the remaining daily limit.
 
+**Example:**
 
+A Verified user has a daily limit of 30,000 EGP, but cannot make a single payment exceeding 10,000 EGP.
 
+The user may make multiple payments during the day, provided that the total does not exceed the daily limit.
 
+### Follow-up Interaction
 
+I asked the AI whether the 30,000 EGP limit for Verified users applies to one payment or to all payments made during the day.
+
+The clarification confirmed that 30,000 EGP is the daily limit, while 10,000 EGP is the maximum amount for a single payment.
+
+---
 
 
