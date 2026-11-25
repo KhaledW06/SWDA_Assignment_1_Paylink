@@ -14,10 +14,10 @@ class HealthControllerTest {
   void health_Http200AndStatusUp() {
     HealthController controller = new HealthController();
 
-    ResponseEntity response = controller.health();
+    ResponseEntity<?> response = controller.health();
 
     assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
-    Map body = (Map) response.getBody();
+    Map<?, ?> body = (Map<?, ?>) response.getBody();
     assertNotNull(body);
     assertEquals("UP", body.get("status"));
   }

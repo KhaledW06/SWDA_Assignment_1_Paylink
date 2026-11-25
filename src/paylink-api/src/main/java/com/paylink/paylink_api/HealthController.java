@@ -10,8 +10,8 @@ import org.springframework.web.bind.annotation.RestController;
 public class HealthController {
 
   @GetMapping("/health")
-  public ResponseEntity health() {
-    Map body = Map.of("status", "UP");
+  public ResponseEntity<Map<?, ?>> health() {
+    Map<?, ?> body = Map.of("status", "UP");
     return ResponseEntity.ok(body);
   }
 }
