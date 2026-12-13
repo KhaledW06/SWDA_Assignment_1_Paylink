@@ -23,9 +23,9 @@ public class PaymentExceptionHandler {
         return Map.of("error", ex.getMessage());
     }
 
-    @ExceptionHandler(IllegalPaymentStateException.class)
+    @ExceptionHandler({IllegalPaymentStateException.class, IllegalStateException.class})
     @ResponseStatus(HttpStatus.CONFLICT)
-    public Map<String, String> handleIllegalState(IllegalPaymentStateException ex) {
+    public Map<String, String> handleConflict(RuntimeException ex) {
         return Map.of("error", ex.getMessage());
     }
 }

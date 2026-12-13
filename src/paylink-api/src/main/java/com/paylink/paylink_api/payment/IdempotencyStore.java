@@ -31,4 +31,4 @@ public class IdempotencyStore {
         records.putIfAbsent(idempotencyKey, new IdempotencyRecord(fingerprint, created));
         return records.get(idempotencyKey).response();
     }
-}   
+}
