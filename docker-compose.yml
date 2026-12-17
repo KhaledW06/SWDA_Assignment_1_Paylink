@@ -46,7 +46,7 @@ services:
       rabbitmq:
         condition: service_healthy
     environment:
-      SPRING_DATASOURCE_URL: "jdbc:sqlserver://sqlserver:${DB_PORT:-1433};databaseName=${DB_NAME:-paylink};encrypt=true;trustServerCertificate=true"
+      SPRING_DATASOURCE_URL:SPRING_DATASOURCE_URL: "jdbc:sqlserver://sqlserver:1433;databaseName=${DB_NAME:-paylink};encrypt=true;trustServerCertificate=true"
       SPRING_DATASOURCE_USERNAME: "${DB_USER:-sa}"
       SPRING_DATASOURCE_PASSWORD: "${DB_PASSWORD:-ChangeMe_Strong123!}"
       SPRING_RABBITMQ_HOST: rabbitmq
