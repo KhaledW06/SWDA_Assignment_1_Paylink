@@ -38,10 +38,4 @@ public class RabbitConfig {
     Binding reconciliationBinding() {
         return BindingBuilder.bind(reconciliationQueue()).to(paylinkExchange()).with("payment.*");
     }
-
-    // send messages as JSON instead of Java serialization
-    @Bean
-    MessageConverter jsonMessageConverter() {
-        return new JacksonJsonMessageConverter();
-    }
 }
