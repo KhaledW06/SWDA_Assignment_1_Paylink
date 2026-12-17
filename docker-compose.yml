@@ -17,6 +17,24 @@ services:
       retries: 10
       start_period: 15s
 
+        rabbitmq:
+    image: rabbitmq:3.13-management
+    container_name: paylink-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: "${RABBIT_USER:-paylink}"
+      RABBITMQ_DEFAULT_PASS: "${RABBIT_PASSWORD:-ChangeMe_Rabbit123!}"
+    ports:
+      - "${RABBIT_PORT:-5672}:5672"
+      - "${RABBIT_UI_PORT:-15672}:15672"
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: [ "CMD", "rabbitmq-diagnostics", "-q", "ping" ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
   paylink-api:
     build:
       context: .
