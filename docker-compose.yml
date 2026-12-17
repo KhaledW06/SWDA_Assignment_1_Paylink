@@ -59,3 +59,4 @@ services:
 
 volumes:
   sqlserver_data:
+  rabbitmq_data:
