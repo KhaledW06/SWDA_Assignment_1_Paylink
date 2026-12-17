@@ -42,6 +42,6 @@ public class RabbitConfig {
     // send messages as JSON instead of Java serialization
     @Bean
     MessageConverter jsonMessageConverter() {
-        return new Jackson2JsonMessageConverter();
+        return new JacksonJsonMessageConverter();
     }
 }
