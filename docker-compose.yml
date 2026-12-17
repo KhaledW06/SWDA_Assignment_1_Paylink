@@ -43,6 +43,8 @@ services:
     depends_on:
       sqlserver:
         condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
     environment:
       SPRING_DATASOURCE_URL: "jdbc:sqlserver://sqlserver:${DB_PORT:-1433};databaseName=${DB_NAME:-paylink};encrypt=true;trustServerCertificate=true"
       SPRING_DATASOURCE_USERNAME: "${DB_USER:-sa}"
