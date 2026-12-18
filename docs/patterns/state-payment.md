@@ -23,7 +23,7 @@ public void refund(Payment p) {
 
 ## AI refactoring prompt
 
-> ✍️ **Owner of this module: paste the prompt you used for the State refactoring (see prompt-log.md).**
+
 
 ## AI answer (summary)
 
