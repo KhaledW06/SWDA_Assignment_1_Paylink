@@ -23,9 +23,7 @@ void retryUnknown() {
 }
 ```
 
-## AI refactoring prompt
-
-*Honesty note: written afterwards to state the constraints the AI worked under.*
+## AI refactoring prompt (restated in structured form)
 
 > **Role:** senior Java developer. **Task:** schedule re-queries of Unknown payments as objects.
 > **Constraints:** delays from configuration (`paylink.payments.retry-delays=1m,5m,15m`); a

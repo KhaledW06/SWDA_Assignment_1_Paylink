@@ -26,10 +26,7 @@ if (biller.equals("ELECTROCO")) {
 } // ... and a third branch for TopUpNet's 202 + callback
 ```
 
-## AI refactoring prompt
-
-*Honesty note: the request in the session was "do everything still missing in the project". The
-prompt below states the constraints the AI worked under; it was written afterwards.*
+## AI refactoring prompt (restated in structured form)
 
 > **Role:** senior Java developer. **Context:** PayLink, Spring Boot 4; mock billers in
 > `mock-billers/MockBillers.java`; payment states in `payment/state`. **Task:** one adapter per

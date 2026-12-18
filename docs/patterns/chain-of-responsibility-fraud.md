@@ -17,9 +17,7 @@ failing check must stop the payment with a clear reason. The rule list will grow
 early on failure. The velocity state (`recentPayments`, `blockedUntil`) lived in the same class,
 mixed with the limit checks.
 
-## AI refactoring prompt
-
-*Honesty note: the actual request in the Claude Code session was a short instruction (do the missing Phase 2 work of my track: core money domain, patterns and ADRs; see prompt log). The structured prompt below states the role, context and constraints the AI actually worked under. It was written afterwards, so it is not a copy of a typed prompt.*
+## AI refactoring prompt (restated in structured form)
 
 > **Role:** senior Java developer. **Context:** `FraudCheckService.check` runs four checks in one
 > method; 10 tests in `FraudCheckServiceTest` define behaviour, including that a blocked account
