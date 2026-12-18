@@ -7,6 +7,9 @@ import com.paylink.paylink_api.fees.FeeCalculator;
 import com.paylink.paylink_api.fees.FeeProperties;
 import com.paylink.paylink_api.fraud.FraudCheckService;
 import com.paylink.paylink_api.fraud.FraudProperties;
+import com.paylink.paylink_api.funds.PaymentFundsService;
+import com.paylink.paylink_api.funds.RefundNotifier;
+import com.paylink.paylink_api.messaging.PaymentEventPublisher;
 import com.paylink.paylink_api.wallet.WalletService;
 import java.time.Clock;
 import java.time.ZoneId;
@@ -52,6 +55,17 @@ public class CoreModulesConfig {
     @Bean
     FeeCalculator feeCalculator(FeeProperties properties) {
         return new FeeCalculator(properties);
+    }
+
+    /** Refund notifications go through the team's RabbitMQ publisher (Notifications module). */
+    @Bean
+    RefundNotifier refundNotifier(PaymentEventPublisher publisher) {
+        return publisher::publish;
+    }
+
+    @Bean
+    PaymentFundsService paymentFundsService(WalletService walletService, RefundNotifier notifier, Clock clock) {
+        return new PaymentFundsService(walletService, notifier, clock);
     }
 
     @Bean
