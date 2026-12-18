@@ -98,6 +98,21 @@ jobs:
       - name: Smoke test (pay a bill through the ElectroCo mock)
         run: bash scripts/smoke-test.sh http://localhost:8080
 
+      - name: Rollback drill (roll back to the previous image, then forward again)
+        # proves on every deploy that the documented rollback works while the stack is healthy
+        run: |
+          if ! docker image inspect paylink-api:previous >/dev/null 2>&1; then
+            echo "No previous image (first commit?): rollback drill skipped" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          bash scripts/rollback.sh paylink-api:previous
+          bash scripts/smoke-test.sh http://localhost:8080
+          echo "Rolled back to the previous image: health and smoke test passed" >> "$GITHUB_STEP_SUMMARY"
+          PAYLINK_IMAGE="$PAYLINK_IMAGE" docker compose up -d --no-build --no-deps paylink-api
+          bash scripts/health-check.sh http://localhost:8080/health 60
+          bash scripts/smoke-test.sh http://localhost:8080
+          echo "Rolled forward to ${PAYLINK_IMAGE}: health and smoke test passed" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Roll back on failure
         if: failure()
         run: bash scripts/rollback.sh paylink-api:previous

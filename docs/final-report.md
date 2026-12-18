@@ -8,8 +8,8 @@ is exported (maximum 15 pages).*
 | Member | Phase 2 role | Led |
 |---|---|---|
 | Abdelrahman | Architecture lead | Migrations, Accounts and Wallet, Biller Catalog, Fees (Strategy), Fraud (Chain), ADRs, quality analysis, hard cases #3 and #4 |
-| Khaled | Requirements and product lead | ✍️ what Khaled led |
-| Karim | Quality and DevOps lead | ✍️ what Karim led |
+| Khaled | Quality and DevOps lead | GitHub Actions pipeline (first version), Dockerfile and docker compose, `/health` endpoint, compiler linting, payment states and idempotency keys |
+| Karim | Requirements and product lead | ✍️ what Karim led |
 
 ## 2. Architecture overview
 
@@ -48,8 +48,8 @@ deployment (see the deployment comparison).
 
 ## 3. Pattern catalogue
 
-Seven patterns; see [patterns/README.md](patterns/README.md) for the folder map and the five notes
-(problem, code before, AI prompt and answer, critique, final code).
+Seven patterns; see [patterns/README.md](patterns/README.md) for the folder map, the five notes
+(problem, code before, AI prompt and answer, critique, final code) and the Observer design note.
 
 | Pattern | Where | Why |
 |---|---|---|
@@ -59,7 +59,7 @@ Seven patterns; see [patterns/README.md](patterns/README.md) for the folder map 
 | Adapter | `billers` | one class per biller protocol |
 | Factory | `billers/BillerAdapterFactory` | adapter chosen by biller code |
 | Command | `billpay/RetryCommand`, `RetryScheduler` | timed re-queries of Unknown payments |
-| Observer | `messaging`, `reconciliation` | consumers react to payment events |
+| Observer | `messaging`, `reconciliation`, `billpay/AsyncPaymentEventSink` | consumers react to payment events without slowing the payment ([note](patterns/observer-payment-events.md)) |
 
 ## 4. Change request: ElectroCo API v2
 
@@ -71,9 +71,9 @@ test, and two configuration lines. Evidence and file list:
 
 | | Result |
 |---|---|
-| Automated tests | **184**, 0 failures (`./mvnw verify`) |
-| Line coverage, domain logic | **90.3%** (gate: 70%, enforced by JaCoCo in the build) |
-| TDD evidence | Fees: `0f15740` red → `e6c99d0` green → `85674c4` refactor; Fraud: `1c77f02` → `239bf0d` → `71230ea`; Refunds of completed payments (FR-27): `af53a15` red → `6598c6c` green → `30dfa6d` refactor |
+| Automated tests | **189**, 0 failures (`./mvnw verify`) |
+| Line coverage, domain logic | **89.3%** (gate: 70%, enforced by JaCoCo in the build) |
+| TDD evidence | Fees: `0f15740` red → `e6c99d0` green → `85674c4` refactor; Fraud: `1c77f02` → `239bf0d` → `71230ea`; Refunds of completed payments (FR-27): `af53a15` red → `6598c6c` green → `30dfa6d` refactor; payment events reach RabbitMQ as JSON: `770ebd2` red → `6738d6e` green; events published off the request thread: `b6650ed` red → `8f60792` green |
 | Concurrency | `HardCase4`: 50 repeated two-thread races + a 20-thread race; removing the wallet lock makes 47 of 51 runs fail |
 
 Hard cases (brief 2.7), one automated test each:
@@ -90,8 +90,11 @@ Hard cases (brief 2.7), one automated test each:
 | 8 new biller | `hardcases/HardCase8NewBillerTest` |
 
 Performance (100 payments/s for 1 minute), details in [load-test.md](load-test.md): the rate was
-sustained and all 6000 payments completed in 3 of 4 valid full runs (median 2–5 ms), but two runs
-had 6–8 s stalls whose cause is not yet found. Measured on one laptop without Docker or RabbitMQ.
+sustained in all six follow-up runs with every payment completed (median 2–5 ms). Two earlier runs
+had 6–8 s stalls that did not come back and whose cause is not proven. The follow-up runs found
+that no payment event had ever reached RabbitMQ (missing JSON converter) and that, once fixed, a
+down broker slowed every payment to a 564 ms median; both are fixed test-first (Section 5, TDD row).
+Measured on one laptop without Docker or RabbitMQ.
 
 ## 6. Pipeline
 
@@ -103,7 +106,9 @@ had 6–8 s stalls whose cause is not yet found. Measured on one laptop without 
 3. Build images for the API and the mock billers.
 4. On `main` only: deploy the full stack with compose, health-check `/health`, run a smoke payment
    through the ElectroCo mock, and on failure roll the API back to the previous commit's image
-   (`scripts/rollback.sh`). Logs are printed and the stack is stopped at the end.
+   (`scripts/rollback.sh`). A rollback drill then runs on every deploy: it rolls the API back to
+   the previous image, health-checks and smoke-tests it, rolls forward again and checks again, so
+   the documented rollback is proven to work. Logs are printed and the stack is stopped at the end.
 
 Deployment options are compared in [deployment-comparison.md](deployment-comparison.md).
 
