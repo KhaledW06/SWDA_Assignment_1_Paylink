@@ -35,7 +35,17 @@ services:
       retries: 10
       start_period: 20s
 
+  mock-sms:
+    image: python:3.12-alpine
+    container_name: paylink-mock-sms
+    command: ["python", "/app/mock_sms.py"]
+    volumes:
+      - ./mock-sms:/app:ro
+    ports:
+      - "8081:8081"  
+
   paylink-api:
+    image: ${PAYLINK_IMAGE:-paylink-api:latest}
     build:
       context: .
       dockerfile: Dockerfile
@@ -44,9 +54,11 @@ services:
       sqlserver:
         condition: service_healthy
       rabbitmq:
+        mock-sms:
+          condition: service_started
         condition: service_healthy
     environment:
-      SPRING_DATASOURCE_URL:SPRING_DATASOURCE_URL: "jdbc:sqlserver://sqlserver:1433;databaseName=${DB_NAME:-paylink};encrypt=true;trustServerCertificate=true"
+      SPRING_DATASOURCE_URL: "jdbc:sqlserver://sqlserver:1433;databaseName=${DB_NAME:-paylink};encrypt=true;trustServerCertificate=true"
       SPRING_DATASOURCE_USERNAME: "${DB_USER:-sa}"
       SPRING_DATASOURCE_PASSWORD: "${DB_PASSWORD:-ChangeMe_Strong123!}"
       SPRING_RABBITMQ_HOST: rabbitmq
@@ -54,6 +66,7 @@ services:
       SPRING_RABBITMQ_USERNAME: "${RABBIT_USER:-paylink}"
       SPRING_RABBITMQ_PASSWORD: "${RABBIT_PASSWORD:-ChangeMe_Rabbit123!}"
       SERVER_PORT: "8080"
+      SMS_GATEWAY_URL: "http://mock-sms:8081/sms"
     ports:
       - "${APP_PORT:-8080}:8080"
 
