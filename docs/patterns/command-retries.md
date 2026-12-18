@@ -40,18 +40,19 @@ the next attempt. `GET /api/admin/payments/retries` lists the pending commands.
 
 ## Critique of the AI answer
 
-> ✍️ **Owner of this module: review these points and rewrite them in your own words before submission.**
+It gave two methods the same name (`describe`), so the code did not compile. I renamed the helper
+to `reasonOf`.
 
-1. **Commands live in memory.** A restart loses scheduled retries; Unknown payments then wait for
-   reconciliation (still safe, because nothing is refunded automatically). Persisting commands
-   (they are plain objects, which is the point of the pattern) is the fix.
-2. **Compile error, fixed:** the first draft gave the command and a private helper the same name
-   (`describe`), which clashed inside the inner class.
-3. **`NOT_FOUND` does not fail the payment.** The AI considered treating "biller has no record" as a
-   refusal; that would refund money the biller might still process. Kept as "try again", matching
-   the brief's rule that only reconciliation decides.
-4. **Testability is real:** `runDue(Instant)` lets the test move a fake clock 1, 5, 15 minutes and
-   count exactly 3 re-queries.
+The AI suggested refunding when the biller says "not found". I rejected it: the biller may still
+process the payment, so the customer could get the service and the money back. The brief says only
+reconciliation decides.
+
+Retry commands are kept in memory, so a restart loses them. It is still safe: the money stays held
+and reconciliation settles the payment later. The fix is to save the commands in the database; they
+are plain objects, which is exactly why Command makes this easy.
+
+`runDue(Instant)` lets the test move a fake clock to 1, 5 and 15 minutes and check exactly 3
+re-queries, without waiting 15 real minutes.
 
 ## Final code
 

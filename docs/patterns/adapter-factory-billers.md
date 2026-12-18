@@ -45,20 +45,21 @@ if (biller.equals("ELECTROCO")) {
 
 ## Critique of the AI answer
 
-> ✍️ **Owner of this module: review these points and rewrite them in your own words before submission.**
+It used one `escape()` for both JSON and XML. It turned `<` into `&lt;`, which breaks JSON.
+I split it into `escapeJson` and `escapeXml`.
 
-1. **Bug, fixed:** the first shared helper had one `escape()` that turned `<` into `&lt;` and was
-   used for both JSON and XML, so a JSON body could have been corrupted. Split into
-   `escapeJson` and `escapeXml`.
-2. **Hand-written JSON/XML parsing.** Regex extraction is enough for the mock's flat documents but
-   would break on nested or reordered real payloads. A real integration should use Jackson / JAXB.
-3. **Inquiry vs payment errors differ on purpose:** an inquiry timeout throws
-   `BillerUnavailableException` (safe to retry), a payment timeout returns `TIMEOUT` (money is held,
-   so it must go to Unknown). The AI got this right; worth defending in the discussion.
-4. **TopUpNet `queryStatus` always returns `PENDING`** because the mock has no status endpoint, so
-   Unknown top-ups only settle via callback or reconciliation.
-5. **Checked:** ElectroCo v2 changed only `ElectroCoAdapter`, its test, and configuration
-   (see `docs/change-request-electroco-v2.md`).
+The adapters read JSON/XML with regex. It works because the mock responses are simple. A real
+biller with nested or reordered fields would break it, so production code would use Jackson / JAXB.
+
+Timeouts are handled differently on purpose. A timeout in inquiry throws an exception: nothing was
+paid, so it is safe to retry. A timeout in payment returns `TIMEOUT`: the money is held and we do
+not know what the biller did, so the payment goes to Unknown, not refunded.
+
+TopUpNet has no status endpoint, so `queryStatus` always says `PENDING`. An Unknown top-up is
+settled only by the callback or by reconciliation.
+
+ElectroCo v2 changed only `ElectroCoAdapter`, its test and the config. Payment processing did not
+change at all.
 
 ## Final code
 

@@ -35,13 +35,15 @@ stored status.
 
 ## Critique of the AI answer
 
-> ✍️ **Owner of this module: write what was wrong, unnecessary or risky in the AI's answer.**
+`UnknownState.markUnknown()` allows Unknown → Unknown. It is harmless (a retry that still gets no
+answer), but it is not in the brief, so it should be documented or removed.
 
-Points to consider:
-- `UnknownState.markUnknown()` returns a new `UnknownState` (Unknown → Unknown); the brief has no
-  such transition. It is harmless for retries but should be justified or removed.
-- `Payment` is not thread-safe by itself; `BillPaymentService` and `PaymentFundsService` serialise
-  changes with locks, so the state classes rely on their callers.
+`Payment` itself is not thread-safe. It is safe only because `BillPaymentService` and
+`PaymentFundsService` lock before changing it. If someone calls it without the lock, it can break.
+
+Each state class allows only its own transitions. A wrong move (for example Completed → Refunded)
+throws `IllegalPaymentStateException` instead of silently changing the state. Refunding a completed
+payment is a separate flow: a refund request that support approves.
 
 ## Final code
 
