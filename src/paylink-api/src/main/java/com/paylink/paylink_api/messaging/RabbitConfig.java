@@ -29,7 +29,7 @@ public class RabbitConfig {
     // every routing key that starts with "payment." goes to both queues
     @Bean
     Binding notificationsBinding() {
-        return BindingBuilder.bind(notificationsQueue()).to(paylinkExchange()).with("payment.");
+        return BindingBuilder.bind(notificationsQueue()).to(paylinkExchange()).with("payment.*");
     }
 
     @Bean
