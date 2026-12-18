@@ -37,13 +37,11 @@ An abstract `FraudRule` with `linkWith(next)` and a final template method `check
 
 ## Critique of the AI answer
 
-> ✍️ **Abdelrahman: review these points and rewrite them in your own words before submission.**
-
-1. **Order is a business decision, not a detail.** Velocity is last, so attempts already rejected for amount or daily limit do not count towards the 5-in-60 s rule. That is our reading of the brief ("payments", not "attempts"). It is recorded here because the AI did not flag it.
-2. **Memory growth.** `VelocityRule` keeps a deque per account forever. Old timestamps are trimmed only when that same account pays again. With millions of accounts this leaks. A scheduled cleanup or a cache with expiry would fix it.
-3. **Chain built in code.** The order is hard-coded in the `FraudCheckService` constructor. Reading the rule list from config would let an admin disable a rule. We did not need that, so it was not added.
-4. **Single instance only.** Velocity blocks are in memory. With two API containers, each would count separately. The `account_blocks` table (V3) is where they should live.
-5. **Checked:** `check()` is `final`, so a subclass cannot skip the forwarding logic, and every rule returns a reason string the customer can read (FR-18).
+1. **The order of the rules matters.** The speed rule (5 payments in 60 seconds) is the last one. So a payment rejected by an earlier rule is not counted. The AI did not tell me this.
+2. **Memory keeps growing.** The speed rule saves the payment times of every account and never deletes old ones by itself.
+3. **The order is fixed in the code.** To turn a rule off, we must change the code.
+4. **Works on one server only.** Blocks are saved in memory. With two servers, each one counts alone.
+5. **What I checked:** no rule can skip the next one, and every rejection gives the customer a clear reason.
 
 ## Final code
 

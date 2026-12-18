@@ -51,13 +51,11 @@ strategies from `FeeProperties` and adds `apply(...)` so an admin can swap setti
 
 ## Critique of the AI answer
 
-> ✍️ **Abdelrahman: review these points and rewrite them in your own words before submission.**
-
-1. **Lint warning, fixed.** The first version called `apply(...)` from the constructor of a non-final class. `-Xlint:all` reported a possible `this` escape. Fixed by making `FeeCalculator` `final`.
-2. **Promotion as a wrapper is a little heavy.** Wrapping all four strategies in `PromotionFeeStrategy` (a decorator inside a strategy) works. A single `if` in `FeeCalculator` would also work, but the wrapper keeps the calculator free of rule logic, so it was kept.
-3. **Not fully open/closed.** `FeeProperties` has one field per category, and `apply(...)` maps categories by hand. A fifth category still edits two places. Building strategies from the `fee_rules` table (V3) would fix this.
-4. **Two volatile fields swapped separately.** `apply` sets `strategies` then `properties`. A reader can, for a moment, see new strategies with the old commission rate. This is acceptable for an admin edit, but a single immutable holder object would be cleaner.
-5. **Checked:** no `double` anywhere, and rounding happens once in `FeeCalculator.money(...)`, not in each strategy.
+1. **A compiler warning.** The AI's code gave a warning. I fixed it by making `FeeCalculator` `final`.
+2. **Too many classes for the promotion.** The AI made a special class for the promotion. One `if` would also work. I kept the class because it keeps the code clean.
+3. **A new category still needs edits.** To add a new type of bill, we must change two files, not only add one class.
+4. **Changing fees is not 100% safe.** When the admin changes the fees, for a very short time a payment can use a mix of old and new values. This is rare.
+5. **What I checked:** no `double` is used for money, and rounding is done in one place only.
 
 ## Final code
 
