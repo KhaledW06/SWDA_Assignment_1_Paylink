@@ -375,3 +375,39 @@ place where the AI's first answer was wrong or risky and how it was corrected.
 | 2 | 2026-12-18 | Abdelrahman | Biller Integration (Adapter) | One adapter per biller behind one interface; timeouts become results | Shared HTTP helper with one `escape()` used for both JSON and XML (turned `<` into `&lt;` in JSON) | **Fixed**: split into `escapeJson` / `escapeXml`; JSON bodies must not carry XML entities |
 | 3 | 2026-12-18 | Abdelrahman | Retries (Command) | What to do when the biller says "no such payment" on re-query | Option of treating `NOT_FOUND` as a refusal and refunding | **Rejected**: brief 2.5 says Unknown is refunded only when the system is sure; only reconciliation may fail it |
 | 4 | 2026-12-18 | Abdelrahman | CI lint step | Add "compiler warnings are errors" to the pipeline | Checked locally with an incremental build, which compiled nothing and showed no warnings; CI failed on an existing warning | **Fixed**: `serialVersionUID` added; lesson: verify lint on a clean build |
+
+JSON converter crashed the Spring context (17 Dec)
+
+Karim: Reword the RabbitMQ JSON converter failure into a reviewable prompt-log entry.
+
+INPUT: I asked for RabbitMQ JSON publishing in a Spring Boot 4.2 project. The AI gave me a RabbitConfig with a Jackson2JsonMessageConverter bean, which crashed the app on startup with a NoClassDefFoundError for JsonMapper.
+
+CRITIQUE (What AI did wrong): The AI relied on outdated framework knowledge and assumed the project was using the older Jackson 2. In reality, Spring Boot 4 uses Jackson 3 (tools.jackson), so the AI's bean broke the entire application context instead of working with what Boot already provides.
+
+CONSTRAINTS: Don't keep patching a broken converter bean or blindly retry the AI's guess. Always double-check what framework version the project actually uses before trusting config code, and read the real CI stack trace to see what actually broke.
+
+EXPECTED OUTPUT: After checking the failed CI log and spotting JsonMapper as the culprit, I deleted the custom converter bean and its imports completely. Spring Boot auto-configured its own JSON converter automatically, and all tests passed afterwards.
+
+Wrong Maven starter for RabbitMQ (17 Dec)
+
+Karim: Document the RabbitMQ starter mismatch for Spring Boot 4.2.
+
+INPUT: The build failed with package org.springframework.amqp.rabbit.core does not exist. When I asked why, the AI first told me to add spring-boot-starter-amqp—which was already in my pom.xml—before eventually identifying the real cause after I pasted the full compile log.
+
+CRITIQUE (What AI did wrong): The AI missed that in Spring Boot 4.2, spring-boot-starter-amqp is just a generic AMQP 1.0 client without RabbitTemplate or @RabbitListener. Worse, its first reply blindly repeated the exact starter that was already failing, costing several wasted CI runs.
+
+CONSTRAINTS: Don't repeat dependencies that are already there, and never push straight to CI hoping it works. Always run the full build locally first because waiting on CI to fail is way too slow for quick feedback.
+
+EXPECTED OUTPUT: After pasting the full compile log so the real cause stood out, I swapped spring-boot-starter-amqp out for spring-boot-starter-rabbitmq. I then ran ./mvnw verify locally to confirm everything built cleanly before pushing.
+
+Package line did not match the folder (17 Dec)
+
+Karim: Document the package/folder mismatch in the messaging module.
+
+INPUT: I asked where to put the messaging classes, and my files lived inside a messaging subfolder. Using the base package declaration at the top of those files triggered confusing "duplicate class" and "file does not contain class" compile errors.
+
+CRITIQUE (What AI did wrong): The AI gave generic advice telling me to use the base package without matching the actual folder structure I was using. That conflict between the package line and the subfolder path broke compilation and created duplicate-class headaches.
+
+CONSTRAINTS: Always make sure the package line at the top of a file matches the exact folder path it lives in, and keep only one single copy of each class so the compiler doesn't get confused.
+
+EXPECTED OUTPUT: I updated the declaration to package com.paylink.paylink_api.messaging; across every file inside that subfolder and cleaned out the duplicate copies. The project compiled cleanly right after.
