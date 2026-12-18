@@ -17,7 +17,7 @@ services:
       retries: 10
       start_period: 15s
 
-        rabbitmq:
+  rabbitmq:
     image: rabbitmq:3.13-management
     container_name: paylink-rabbitmq
     environment:
