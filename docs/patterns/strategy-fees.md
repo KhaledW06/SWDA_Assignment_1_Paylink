@@ -33,7 +33,7 @@ The promotion was an `if` in front of the switch. Each new rule meant editing th
 
 ## AI refactoring prompt
 
-*Honesty note: the actual request in the Claude Code session was a short instruction (do the missing Phase 2 work of my track: core money domain, patterns and ADRs; see prompt log). The structured prompt below states the role, context and constraints the AI actually worked under. It was written afterwards, so it is not a copy of a typed prompt.*
+* note: the actual request in the Claude Code session was a short instruction (do the missing Phase 2 work of my track: core money domain, patterns and ADRs; see prompt log). The structured prompt below states the role, context and constraints the AI actually worked under. It was written afterwards, so it is not a copy of a typed prompt.*
 
 > **Role:** senior Java developer. **Context:** Spring Boot 4 / Java 21 PayLink project; `FeeCalculator`
 > currently uses a switch on `ServiceCategory`; 12 tests in `FeeCalculatorTest` define the behaviour.
