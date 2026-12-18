@@ -360,3 +360,18 @@ A simple step-by-step explanation covering:
 - Show the difference between the two types of limits.
 - Provide a simple numerical example for a Basic user and a Verified user.
 
+
+
+---
+
+## Phase 2 — Abdelrahman (Architecture Lead)
+
+Tool for all rows: **Claude Code desktop app, model Claude Opus 5.5**, 2026-12-18. Each row is a
+place where the AI's first answer was wrong or risky and how it was corrected.
+
+| # | Date | Author | Stage | Prompt (summary) | Summary of answer | Verdict and why |
+|---|---|---|---|---|---|---|
+| 1 | 2026-12-18 | Abdelrahman | Implementation (hard case #3) | Release the hold and refund a Failed payment | First draft called `payment.refund()` on non-Failed payments only to make it throw | **Fixed** (self-caught in review): side-effect trick replaced by an explicit `IllegalPaymentStateException` |
+| 2 | 2026-12-18 | Abdelrahman | Biller Integration (Adapter) | One adapter per biller behind one interface; timeouts become results | Shared HTTP helper with one `escape()` used for both JSON and XML (turned `<` into `&lt;` in JSON) | **Fixed**: split into `escapeJson` / `escapeXml`; JSON bodies must not carry XML entities |
+| 3 | 2026-12-18 | Abdelrahman | Retries (Command) | What to do when the biller says "no such payment" on re-query | Option of treating `NOT_FOUND` as a refusal and refunding | **Rejected**: brief 2.5 says Unknown is refunded only when the system is sure; only reconciliation may fail it |
+| 4 | 2026-12-18 | Abdelrahman | CI lint step | Add "compiler warnings are errors" to the pipeline | Checked locally with an incremental build, which compiled nothing and showed no warnings; CI failed on an existing warning | **Fixed**: `serialVersionUID` added; lesson: verify lint on a clean build |

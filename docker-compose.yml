@@ -11,11 +11,27 @@ services:
     volumes:
       - sqlserver_data:/var/opt/mssql
     healthcheck:
-      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$MSSQL_SA_PASSWORD\" -C -Q 'SELECT 1' || /opt/mssql-tools/bin/sqlcmd -S localhost -U sa -P \"$MSSQL_SA_PASSWORD\" -Q 'SELECT 1'"]
+      test: [ "CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -Q 'SELECT 1' || /opt/mssql-tools/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -Q 'SELECT 1'" ]
       interval: 10s
       timeout: 5s
-      retries: 10
-      start_period: 15s
+      retries: 20
+      start_period: 30s
+
+  # One-shot job: SQL Server does not create the application database by itself.
+  db-init:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: paylink-db-init
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    environment:
+      MSSQL_SA_PASSWORD: "${DB_PASSWORD:-ChangeMe_Strong123!}"
+      DB_NAME: "${DB_NAME:-paylink}"
+    entrypoint:
+      - /bin/bash
+      - -c
+      - /opt/mssql-tools18/bin/sqlcmd -S sqlserver -U sa -P "$$MSSQL_SA_PASSWORD" -C -Q "IF DB_ID('$$DB_NAME') IS NULL CREATE DATABASE [$$DB_NAME]"
+    restart: "no"
 
   rabbitmq:
     image: rabbitmq:3.13-management
@@ -29,221 +45,47 @@ services:
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq
     healthcheck:
-      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      test: [ "CMD", "rabbitmq-diagnostics", "-q", "ping" ]
       interval: 10s
       timeout: 5s
       retries: 10
       start_period: 20s
 
-  mock-electro-co:
-    image: python:3.12-slim
-    container_name: paylink-mock-electro-co
-    environment:
-      DELAY_MS: "${ELECTRO_DELAY_MS:-100}"
-      ERROR_RATE: "${ELECTRO_ERROR_RATE:-0.0}"
-      FORCE_ERROR: "${ELECTRO_FORCE_ERROR:-false}"
+  mock-sms:
+    image: python:3.12-alpine
+    container_name: paylink-mock-sms
+    command: ["python", "/app/mock_sms.py"]
+    volumes:
+      - ./mock-sms:/app:ro
     ports:
-      - "${ELECTRO_PORT:-8081}:8081"
-    command:
-      - python
-      - -c
-      - |
-        import json, os, random, time, uuid
-        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+      - "8081:8081"
 
-        delay_ms = int(os.environ.get("DELAY_MS", "100"))
-        error_rate = float(os.environ.get("ERROR_RATE", "0.0"))
-        force_error = os.environ.get("FORCE_ERROR", "false").lower() == "true"
-        bills = {"1001": {"meterNumber": "1001", "amountDue": 250.00, "currency": "EGP", "payable": True}}
-
-        class Handler(BaseHTTPRequestHandler):
-            def should_fail(self):
-                return force_error or (random.random() < error_rate)
-            def send_json(self, code, payload):
-                raw = json.dumps(payload).encode()
-                self.send_response(code)
-                self.send_header("Content-Type", "application/json")
-                self.send_header("Content-Length", str(len(raw)))
-                self.end_headers()
-                self.wfile.write(raw)
-            def do_GET(self):
-                time.sleep(delay_ms / 1000.0)
-                if self.should_fail():
-                    return self.send_json(503, {"error": "ElectroCo temporary failure"})
-                if self.path.startswith("/api/bills/"):
-                    acct = self.path.split("/api/bills/", 1)[1].split("?", 1)[0]
-                    bill = bills.get(acct, {"meterNumber": acct, "amountDue": 150.00, "currency": "EGP", "payable": True})
-                    return self.send_json(200, bill)
-                self.send_json(404, {"error": "Not found"})
-            def do_POST(self):
-                time.sleep(delay_ms / 1000.0)
-                length = int(self.headers.get("Content-Length", "0"))
-                data = json.loads(self.rfile.read(length) or b"{}")
-                if self.should_fail():
-                    return self.send_json(503, {"error": "ElectroCo payment unavailable"})
-                if self.path == "/api/payments":
-                    acct = str(data.get("meterNumber", ""))
-                    amt = float(data.get("amount", 0.0))
-                    if acct in bills:
-                        bills[acct]["amountDue"] = max(0.0, round(bills[acct]["amountDue"] - amt, 2))
-                    return self.send_json(200, {"status": "COMPLETED", "txId": "ELX-" + uuid.uuid4().hex[:8], "message": "Paid"})
-                self.send_json(404, {"error": "Not found"})
-            def log_message(self, *args):
-                pass
-
-        ThreadingHTTPServer(("0.0.0.0", 8081), Handler).serve_forever()
-
-  mock-aqua-co:
-    image: python:3.12-slim
-    container_name: paylink-mock-aqua-co
+  # ElectroCo (v1 + v2), AquaCo and TopUpNet mock servers with failure switches (POST /admin/{biller})
+  mock-billers:
+    build:
+      context: ./mock-billers
+    image: ${MOCK_BILLERS_IMAGE:-paylink-mock-billers:latest}
+    container_name: paylink-mock-billers
     environment:
-      DELAY_MS: "${AQUA_DELAY_MS:-2500}"
-      ERROR_RATE: "${AQUA_ERROR_RATE:-0.0}"
-      FORCE_ERROR: "${AQUA_FORCE_ERROR:-false}"
+      ELECTROCO_V2_SECRET: "${ELECTROCO_V2_SECRET:-electroco-demo-secret}"
+      TOPUPNET_CALLBACK_DELAY_MS: "3000"
     ports:
-      - "${AQUA_PORT:-8082}:8082"
-    command:
-      - python
-      - -c
-      - |
-        import os, random, time, uuid, xml.etree.ElementTree as ET
-        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-
-        delay_ms = int(os.environ.get("DELAY_MS", "2500"))
-        error_rate = float(os.environ.get("ERROR_RATE", "0.0"))
-        force_error = os.environ.get("FORCE_ERROR", "false").lower() == "true"
-        balances = {"2001": 400.00}
-
-        class Handler(BaseHTTPRequestHandler):
-            def send_xml(self, code, xml_str):
-                raw = xml_str.encode("utf-8")
-                self.send_response(code)
-                self.send_header("Content-Type", "text/xml; charset=utf-8")
-                self.send_header("Content-Length", str(len(raw)))
-                self.end_headers()
-                self.wfile.write(raw)
-            def do_POST(self):
-                time.sleep(delay_ms / 1000.0)
-                length = int(self.headers.get("Content-Length", "0"))
-                body = self.rfile.read(length).decode("utf-8", errors="ignore")
-                if force_error or (random.random() < error_rate):
-                    return self.send_xml(500, "<soapenv:Envelope><soapenv:Body><Detail>AquaCo SOAP fault</Detail></soapenv:Body></soapenv:Envelope>")
-                if self.path == "/ws/water":
-                    root = ET.fromstring(body)
-                    def find_text(name):
-                        for el in root.iter():
-                            if el.tag.endswith(name) and el.text:
-                                return el.text.strip()
-                        return ""
-                    if "GetWaterBillRequest" in body:
-                        sub = find_text("SubscriberCode") or "2001"
-                        bal = balances.get(sub, 300.00)
-                        xml = f"<soapenv:Envelope><soapenv:Body><GetWaterBillResponse><SubscriberCode>{sub}</SubscriberCode><OutstandingBalance>{bal}</OutstandingBalance><Curr>EGP</Curr><CanPay>true</CanPay></GetWaterBillResponse></soapenv:Body></soapenv:Envelope>"
-                        return self.send_xml(200, xml)
-                    if "SettleWaterBillRequest" in body:
-                        sub = find_text("SubscriberCode") or "2001"
-                        amt = float(find_text("SettlementAmount") or "0")
-                        bal = balances.get(sub, 300.00)
-                        if amt > bal:
-                            return self.send_xml(400, f"<soapenv:Envelope><soapenv:Body><SettlementStatus>REJECTED</SettlementStatus><ReceiptNo></ReceiptNo><Detail>Overpayment rejected: {amt} &gt; {bal}</Detail></soapenv:Body></soapenv:Envelope>")
-                        balances[sub] = round(bal - amt, 2)
-                        rcpt = "AQA-" + uuid.uuid4().hex[:8]
-                        return self.send_xml(200, f"<soapenv:Envelope><soapenv:Body><SettlementStatus>COMPLETED</SettlementStatus><ReceiptNo>{rcpt}</ReceiptNo><Detail>Settled</Detail></soapenv:Body></soapenv:Envelope>")
-                self.send_xml(404, "<soapenv:Envelope><soapenv:Body><Detail>Not found</Detail></soapenv:Body></soapenv:Envelope>")
-            def log_message(self, *args):
-                pass
-
-        ThreadingHTTPServer(("0.0.0.0", 8082), Handler).serve_forever()
-
-  mock-top-up-net:
-    image: python:3.12-slim
-    container_name: paylink-mock-top-up-net
-    environment:
-      DELAY_MS: "${TOPUP_DELAY_MS:-150}"
-      CALLBACK_DELAY_S: "${TOPUP_CALLBACK_DELAY_S:-1}"
-      CALLBACK_REPEAT: "${TOPUP_CALLBACK_REPEAT:-2}"
-      DEFAULT_CALLBACK_URL: "${TOPUP_CALLBACK_URL:-http://paylink-api:8080/api/callbacks/topupnet}"
-      ERROR_RATE: "${TOPUP_ERROR_RATE:-0.0}"
-      FORCE_ERROR: "${TOPUP_FORCE_ERROR:-false}"
-    ports:
-      - "${TOPUP_PORT:-8083}:8083"
-    command:
-      - python
-      - -c
-      - |
-        import json, os, random, threading, time, urllib.request, uuid
-        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-
-        delay_ms = int(os.environ.get("DELAY_MS", "150"))
-        cb_delay = float(os.environ.get("CALLBACK_DELAY_S", "1"))
-        cb_repeat = int(os.environ.get("CALLBACK_REPEAT", "2"))
-        default_cb = os.environ.get("DEFAULT_CALLBACK_URL", "")
-        error_rate = float(os.environ.get("ERROR_RATE", "0.0"))
-        force_error = os.environ.get("FORCE_ERROR", "false").lower() == "true"
-
-        def fire_callback(cb_url, tracking_id, ref_id, amt):
-            time.sleep(cb_delay)
-            target = cb_url or default_cb
-            if not target:
-                return
-            payload = json.dumps({"trackingId": tracking_id, "referenceId": ref_id, "status": "SUCCESS", "amount": amt}).encode()
-            for _ in range(max(1, cb_repeat)):
-                try:
-                    req = urllib.request.Request(target, data=payload, headers={"Content-Type": "application/json"}, method="POST")
-                    urllib.request.urlopen(req, timeout=5)
-                except Exception:
-                    pass
-
-        class Handler(BaseHTTPRequestHandler):
-            def send_json(self, code, payload):
-                raw = json.dumps(payload).encode()
-                self.send_response(code)
-                self.send_header("Content-Type", "application/json")
-                self.send_header("Content-Length", str(len(raw)))
-                self.end_headers()
-                self.wfile.write(raw)
-            def do_GET(self):
-                time.sleep(delay_ms / 1000.0)
-                if force_error or (random.random() < error_rate):
-                    return self.send_json(503, {"error": "TopUpNet unavailable"})
-                if self.path.startswith("/api/topups/inquiry/"):
-                    msisdn = self.path.split("/api/topups/inquiry/", 1)[1].split("?", 1)[0]
-                    return self.send_json(200, {"msisdn": msisdn, "suggestedAmount": 100.00, "currency": "EGP", "active": True})
-                self.send_json(404, {"error": "Not found"})
-            def do_POST(self):
-                time.sleep(delay_ms / 1000.0)
-                length = int(self.headers.get("Content-Length", "0"))
-                data = json.loads(self.rfile.read(length) or b"{}")
-                if force_error or (random.random() < error_rate):
-                    return self.send_json(503, {"error": "TopUpNet rejected request"})
-                if self.path == "/api/topups":
-                    tracking_id = "TOP-" + uuid.uuid4().hex[:8]
-                    ref_id = data.get("referenceId", "")
-                    amt = data.get("amount", 0)
-                    cb_url = data.get("callbackUrl", "")
-                    threading.Thread(target=fire_callback, args=(cb_url, tracking_id, ref_id, amt), daemon=True).start()
-                    return self.send_json(202, {"status": "accepted", "trackingId": tracking_id, "message": "Top-up accepted"})
-                self.send_json(404, {"error": "Not found"})
-            def log_message(self, *args):
-                pass
-
-        ThreadingHTTPServer(("0.0.0.0", 8083), Handler).serve_forever()
+      - "9000:9000"
 
   paylink-api:
+    image: ${PAYLINK_IMAGE:-paylink-api:latest}
     build:
       context: .
       dockerfile: Dockerfile
     container_name: paylink-api
     depends_on:
-      sqlserver:
-        condition: service_healthy
+      db-init:
+        condition: service_completed_successfully
       rabbitmq:
         condition: service_healthy
-      mock-electro-co:
+      mock-sms:
         condition: service_started
-      mock-aqua-co:
-        condition: service_started
-      mock-top-up-net:
+      mock-billers:
         condition: service_started
     environment:
       SPRING_DATASOURCE_URL: "jdbc:sqlserver://sqlserver:1433;databaseName=${DB_NAME:-paylink};encrypt=true;trustServerCertificate=true"
@@ -253,11 +95,16 @@ services:
       SPRING_RABBITMQ_PORT: "5672"
       SPRING_RABBITMQ_USERNAME: "${RABBIT_USER:-paylink}"
       SPRING_RABBITMQ_PASSWORD: "${RABBIT_PASSWORD:-ChangeMe_Rabbit123!}"
-      BILLERS_ELECTROCO_BASE_URL: "http://mock-electro-co:8081"
-      BILLERS_AQUACO_WS_URL: "http://mock-aqua-co:8082/ws/water"
-      BILLERS_TOPUPNET_BASE_URL: "http://mock-top-up-net:8083"
-      BILLERS_TOPUPNET_CALLBACK_URL: "http://paylink-api:8080/api/callbacks/topupnet"
       SERVER_PORT: "8080"
+      SMS_GATEWAY_URL: "http://mock-sms:8081/sms"
+      FLYWAY_ENABLED: "true"
+      ELECTROCO_URL: "http://mock-billers:9000/electroco"
+      ELECTROCO_V2_SECRET: "${ELECTROCO_V2_SECRET:-electroco-demo-secret}"
+      AQUACO_URL: "http://mock-billers:9000/aquaco"
+      TOPUPNET_URL: "http://mock-billers:9000/topupnet"
+      CALLBACK_BASE_URL: "http://paylink-api:8080"
+      SETTLEMENT_URL: "http://mock-billers:9000/settlement"
+      FLYWAY_LOCATIONS: "filesystem:/app/migrations"
     ports:
       - "${APP_PORT:-8080}:8080"
 

@@ -1,6 +1,7 @@
 package com.paylink.paylink_api.messaging;
 
 import java.util.List;
+import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -12,6 +13,7 @@ public class NotificationService {
 
     private static final Logger log = LoggerFactory.getLogger(NotificationService.class);
     private static final List<String> CHANNELS = List.of("SMS", "PUSH"); // FR-22
+    private static final Set<String> NOTIFY_STATES = Set.of("COMPLETED", "REJECTED", "REFUNDED");
 
     private final SmsGateway gateway;
     private final JdbcTemplate jdbc;
@@ -28,6 +30,9 @@ public class NotificationService {
     }
 
     public void notifyCustomer(PaymentFinishedEvent e) {
+        if (!NOTIFY_STATES.contains(e.state())) {
+            return;   // FR-22: only Completed, Rejected, Refunded
+        }
         String text = textFor(e);
         for (String channel : CHANNELS) {
             sendWithRetry(e, channel, text);
@@ -54,12 +59,13 @@ public class NotificationService {
         log.error("{} UNDELIVERED for payment {}", channel, e.paymentId());
     }
 
-    private String textFor(PaymentFinishedEvent e) {
+    String textFor(PaymentFinishedEvent e) {
         return switch (e.state()) {
             case "COMPLETED" -> "Your payment " + e.reference() + " of " + e.amount() + " EGP was successful.";
             case "REJECTED"  -> "Your payment " + e.reference() + " was refused: " + e.reason();
-            case "REFUNDED"  -> "Your payment " + e.reference() + " failed and " + e.amount()
-                                + " EGP is back in your wallet.";
+            case "REFUNDED"  -> "Your payment " + e.reference() + " failed"
+                                + (e.reason() == null ? "" : " (" + e.reason() + ")")
+                                + " and " + e.amount() + " EGP is back in your wallet.";
             default -> "Payment " + e.reference() + " status: " + e.state();
         };
     }

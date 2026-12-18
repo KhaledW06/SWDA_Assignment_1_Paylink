@@ -49,9 +49,11 @@ entity ledger_entries {
   * amount : NUMERIC(19,2)
   * available_delta : NUMERIC(19,2)
   * held_delta : NUMERIC(19,2)
+  topup_source : VARCHAR(15)
   * reason : VARCHAR(255)
   * created_at : TIMESTAMPTZ
   -- constraints --
+  CHECK topup_source IN SIMULATED_CARD, AGENT_CASH; NOT NULL only for TOPUP
   APPEND-ONLY: no updated_at, UPDATE and DELETE revoked
   CHECK amount > 0
   CHECK entry_type IN TOPUP, HOLD, RELEASE, CHARGE, FEE_INCOME, COMMISSION, REFUND
@@ -71,17 +73,25 @@ note right of ledger_entries
 end note
 
 ' ============================ Biller Catalog ============================
+entity biller_categories {
+  * category_code : VARCHAR(20) <<PK>>
+  --
+  * name : VARCHAR(100)
+  * created_at : TIMESTAMPTZ
+  -- constraints --
+  rows are data, not a CHECK list: a new category (and its fee rule in
+  system_configs) is added by configuration, with no schema or code change
+}
+
 entity billers {
   * biller_id : UUID <<PK>>
   --
   * name : VARCHAR(100) UNIQUE
-  * category : VARCHAR(20)
+  * category_code : VARCHAR(20) <<FK>>
   * adapter_key : VARCHAR(50)
   * enabled : BOOLEAN DEFAULT TRUE
   * created_at : TIMESTAMPTZ
   * updated_at : TIMESTAMPTZ
-  -- constraints --
-  CHECK category IN ELECTRICITY, WATER, MOBILE_TOPUP, INTERNET
 }
 
 entity biller_services {
@@ -202,6 +212,8 @@ entity promotions {
   * updated_at : TIMESTAMPTZ
   -- constraints --
   CHECK ends_on >= starts_on
+  EXCLUDE USING gist (biller_id WITH =, daterange(starts_on, ends_on, '[]') WITH &&)
+  WHERE (enabled) = no two enabled promotions of one biller overlap (decision Q2)
 }
 
 entity system_configs {
@@ -240,13 +252,25 @@ entity notifications {
 }
 
 ' ============================ Reconciliation ============================
-entity reconciliation_reports {
-  * report_id : UUID <<PK>>
+entity settlement_files {
+  * file_id : UUID <<PK>>
   --
   * biller_id : UUID <<FK>>
   * business_date : DATE
-  * settlement_file_name : VARCHAR(255)
-  * settlement_file_checksum : CHAR(64)
+  * file_name : VARCHAR(255)
+  * checksum : CHAR(64)
+  * line_count : INTEGER
+  * received_at : TIMESTAMPTZ
+  -- constraints --
+  UNIQUE (biller_id, business_date)
+}
+
+entity reconciliation_reports {
+  * report_id : UUID <<PK>>
+  --
+  * file_id : UUID UNIQUE <<FK>>
+  * biller_id : UUID <<FK>>
+  * business_date : DATE
   * paylink_count : INTEGER
   * paylink_total : NUMERIC(19,2)
   * fees_total : NUMERIC(19,2)
@@ -331,7 +355,10 @@ wallets ||--o{ payments : "funds"
 payments |o--o{ ledger_entries : "moves money for"
 payments ||--|{ payment_state_history : "state log"
 biller_services ||--o{ payments : "paid through"
+biller_categories ||--o{ billers : classifies
 billers ||--|{ biller_services : offers
+billers ||--o{ settlement_files : "sends"
+settlement_files ||--o| reconciliation_reports : "produces"
 biller_services ||--o{ biller_service_fields : requires
 billers ||--o{ promotions : "may have"
 billers ||--o{ biller_callbacks : sends

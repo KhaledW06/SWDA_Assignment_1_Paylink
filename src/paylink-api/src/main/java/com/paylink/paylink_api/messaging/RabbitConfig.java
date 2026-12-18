@@ -1,8 +1,6 @@
 package com.paylink.paylink_api.messaging;
 
-import org.springframework.amqp.core.*;
-import org.springframework.amqp.support.converter.JacksonJsonMessageConverter;
-import org.springframework.amqp.support.converter.MessageConverter;
+import org.springframework.amqp.core.;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -28,18 +26,14 @@ public class RabbitConfig {
         return QueueBuilder.durable(RECONCILIATION_QUEUE).build();
     }
 
+    // every routing key that starts with "payment." goes to both queues
     @Bean
     Binding notificationsBinding() {
-        return BindingBuilder.bind(notificationsQueue()).to(paylinkExchange()).with("payment.*");
+        return BindingBuilder.bind(notificationsQueue()).to(paylinkExchange()).with("payment.");
     }
 
     @Bean
     Binding reconciliationBinding() {
         return BindingBuilder.bind(reconciliationQueue()).to(paylinkExchange()).with("payment.*");
-    }
-
-    @Bean
-    MessageConverter jsonMessageConverter() {
-        return new JacksonJsonMessageConverter();
     }
 }
