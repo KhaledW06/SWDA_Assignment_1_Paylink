@@ -45,20 +45,34 @@ if (biller.equals("ELECTROCO")) {
 
 ## Critique of the AI answer
 
-> ✍️ **Owner of this module: review these points and rewrite them in your own words before submission.**
+### 1. One escape function for JSON and XML
+- **Issue:** the AI wrote one `escape()` and used it for both JSON and XML bodies.
+- **Example:** any value containing `<` would be sent as `&lt;` inside a JSON body, which JSON
+  does not decode, so the biller would receive the wrong text.
+- **Fix:** split it into `escapeJson` and `escapeXml`, one per format.
 
-1. **Bug, fixed:** the first shared helper had one `escape()` that turned `<` into `&lt;` and was
-   used for both JSON and XML, so a JSON body could have been corrupted. Split into
-   `escapeJson` and `escapeXml`.
-2. **Hand-written JSON/XML parsing.** Regex extraction is enough for the mock's flat documents but
-   would break on nested or reordered real payloads. A real integration should use Jackson / JAXB.
-3. **Inquiry vs payment errors differ on purpose:** an inquiry timeout throws
-   `BillerUnavailableException` (safe to retry), a payment timeout returns `TIMEOUT` (money is held,
-   so it must go to Unknown). The AI got this right; worth defending in the discussion.
-4. **TopUpNet `queryStatus` always returns `PENDING`** because the mock has no status endpoint, so
-   Unknown top-ups only settle via callback or reconciliation.
-5. **Checked:** ElectroCo v2 changed only `ElectroCoAdapter`, its test, and configuration
-   (see `docs/change-request-electroco-v2.md`).
+### 2. Parsing responses with regex
+- **Issue:** the adapters read JSON/XML with regex instead of a real parser.
+- **Example:** if a real biller puts the fields in another order or nests them, the regex finds nothing.
+- **Fix:** accepted for the mock, because its responses are simple and flat. Production code should
+  use Jackson / JAXB.
+
+### 3. Timeout in inquiry vs timeout in payment (kept)
+- **Issue:** none; the AI got this right, and it is worth explaining.
+- **Example:** an inquiry timeout throws `BillerUnavailableException` (nothing was paid, safe to
+  retry). A payment timeout returns `TIMEOUT`, because the money is held and we do not know what the
+  biller did.
+- **Fix:** kept as is; the payment goes to Unknown, never refunded automatically.
+
+### 4. TopUpNet has no status endpoint
+- **Issue:** `queryStatus` for TopUpNet always returns `PENDING`.
+- **Example:** an Unknown top-up is not settled by the 1/5/15-minute re-queries.
+- **Fix:** accepted; it is settled by the TopUpNet callback or by reconciliation.
+
+### 5. Does the pattern really isolate change? (checked)
+- **Issue:** the pattern must keep biller changes inside one class.
+- **Example:** the ElectroCo v2 change (piasters, HMAC signature).
+- **Fix:** checked: it changed only `ElectroCoAdapter`, its test and the config.
 
 ## Final code
 
