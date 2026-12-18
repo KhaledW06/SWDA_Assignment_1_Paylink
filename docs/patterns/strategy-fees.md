@@ -51,11 +51,11 @@ strategies from `FeeProperties` and adds `apply(...)` so an admin can swap setti
 
 ## Critique of the AI answer
 
-1. **It had a warning I had to fix.** The AI called `apply(...)` inside the constructor, and the class was not `final`. The compiler (`-Xlint:all`) warned that `this` can escape before the object is ready. I made `FeeCalculator` `final` and the warning went away.
-2. **The promotion part is a bit too much.** The AI wrapped every strategy inside `PromotionFeeStrategy`. One `if` in the calculator would also work. I kept the wrapper because it keeps all the fee rules out of `FeeCalculator`, but it is more classes than we really need.
-3. **It is not fully open/closed.** If we add a fifth category, we still have to edit `FeeProperties` and `apply(...)`. So "add a class and done" is not 100% true. Reading the rules from the `fee_rules` table would fix this.
-4. **Small timing risk when the admin changes fees.** `apply` updates the strategies first and the properties second. For a very short moment a payment could use the new fee with the old commission rate. It is rare and only happens on an admin edit, but putting both in one object would be safer.
-5. **What I checked myself:** there is no `double` anywhere, and rounding happens in one place only (`FeeCalculator.money`), not inside each strategy.
+1. **A compiler warning.** The AI's code gave a warning. I fixed it by making `FeeCalculator` `final`.
+2. **Too many classes for the promotion.** The AI made a special class for the promotion. One `if` would also work. I kept the class because it keeps the code clean.
+3. **A new category still needs edits.** To add a new type of bill, we must change two files, not only add one class.
+4. **Changing fees is not 100% safe.** When the admin changes the fees, for a very short time a payment can use a mix of old and new values. This is rare.
+5. **What I checked:** no `double` is used for money, and rounding is done in one place only.
 
 ## Final code
 
