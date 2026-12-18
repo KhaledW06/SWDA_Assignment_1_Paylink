@@ -1,4 +1,4 @@
-package com.paylink.paylink_api;
+package com.paylink.paylink_api.messaging;
 
 import org.springframework.amqp.core.*;
 import org.springframework.context.annotation.Bean;
