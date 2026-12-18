@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-18
-- **Owner:** Member 1 (Architecture Lead, Phase 2)
+- **Owner:** Abdelrahman (Architecture Lead, Phase 2)
 
 ## Context
 

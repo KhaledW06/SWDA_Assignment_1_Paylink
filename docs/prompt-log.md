@@ -360,3 +360,22 @@ A simple step-by-step explanation covering:
 - Show the difference between the two types of limits.
 - Provide a simple numerical example for a Basic user and a Verified user.
 
+
+
+---
+
+## Phase 2 — Abdelrahman (Architecture Lead: core money domain)
+
+Tool for all rows: **Claude Code desktop app, model Claude Opus 5.5**. Session date 2026-12-18.
+The request was given in Egyptian Arabic, together with the three PDFs (student brief, Phase 1
+plan, Phase 2 plan) and the repository. The rows below record what the AI produced and what was
+corrected. Rows marked *self-caught* were caught by the session's own lint or test runs.
+
+| # | Date | Author | Stage | Prompt (summary) | Summary of answer | Verdict and why |
+|---|---|---|---|---|---|---|
+| 1 | 2026-12-18 | Abdelrahman | Implementation (TDD) | "Do the missing Phase 2 work of my track (core money domain)" + brief + Phase 2 plan | Migration V3 (17 tables), Fees (Strategy), Fraud (Chain), Wallet/ledger, Catalog, REST API, hard cases #3/#4, ADRs; TDD red → green → refactor commits for Fees and Fraud | **Pending Abdelrahman's review**: 134 tests green; work split into separate commits |
+| 2 | 2026-12-18 | Abdelrahman | Refactoring (Strategy) | Refactor the fee `switch` into Strategy, keep tests unchanged | `FeeCalculator` called `apply()` from the constructor of a non-final class | **Fixed** (self-caught): `-Xlint:all` warned about a `this` escape; class made `final` |
+| 3 | 2026-12-18 | Abdelrahman | Implementation (hard case #3) | Release the hold and refund a Failed payment | First draft called `payment.refund()` on non-Failed payments only to make it throw | **Fixed** (self-caught in review): side-effect trick replaced by an explicit `IllegalPaymentStateException` |
+| 4 | 2026-12-18 | Abdelrahman | Testing (hard case #4) | Prove two concurrent payments cannot overdraw a wallet | 50× repeated two-thread race + a 20-thread race on `PaymentFundsService.reserve` | **Accepted**: checked with a mutation. With the wallet lock removed, 47 of 51 runs failed, so the test really detects the race |
+| 5 | 2026-12-18 | Abdelrahman | ADR 0002 | Write the module-communication ADR | Draft said Reconciliation *already* consumes payment events | **Fixed**: that consumer does not exist yet; reworded as planned work |
+| 6 | 2026-12-18 | Abdelrahman | Commit message | Describe the REST wiring commit | Message says "19 REST endpoints" | **Fixed in the PR description**: the real count is 20 (5 accounts, 3 wallet, 8 catalog, 3 fees, 1 audit) |
