@@ -9,7 +9,7 @@ is exported (maximum 15 pages).*
 |---|---|---|
 | Abdelrahman | Architecture lead | Migrations, Accounts and Wallet, Biller Catalog, Fees (Strategy), Fraud (Chain), ADRs, quality analysis, hard cases #3 and #4 |
 | Khaled | Quality and DevOps lead | GitHub Actions pipeline (first version), Dockerfile and docker compose, `/health` endpoint, compiler linting, payment states and idempotency keys |
-| Karim | Requirements and product lead | ✍️ what Karim led |
+| Karim | Requirements and product lead | Notifications (`NotificationService`, `NotificationConsumer`, `HttpSmsGateway`, 3 retries then UNDELIVERED), mock SMS server with admin switches, hard case #5 (`SmsOutageTest`), notification filtering by TDD, `PaymentStateFactory` and payment service tests, UML diagrams (use case, ER, sequence, state), database init script |
 
 ## 2. Architecture overview
 
@@ -71,10 +71,28 @@ test, and two configuration lines. Evidence and file list:
 
 | | Result |
 |---|---|
-| Automated tests | **189**, 0 failures (`./mvnw verify`) |
-| Line coverage, domain logic | **89.3%** (gate: 70%, enforced by JaCoCo in the build) |
-| TDD evidence | Fees: `0f15740` red → `e6c99d0` green → `85674c4` refactor; Fraud: `1c77f02` → `239bf0d` → `71230ea`; Refunds of completed payments (FR-27): `af53a15` red → `6598c6c` green → `30dfa6d` refactor; payment events reach RabbitMQ as JSON: `770ebd2` red → `6738d6e` green; events published off the request thread: `b6650ed` red → `8f60792` green |
+| Automated tests | **192**, 0 failures (`./mvnw verify`) |
+| Line coverage, domain logic | **90.3%** (gate: 70%, enforced by JaCoCo in the build) |
+| TDD evidence | Fees: `0f15740` red → `e6c99d0` green → `85674c4` refactor; Fraud: `1c77f02` → `239bf0d` → `71230ea`; Refunds of completed payments (FR-27): `af53a15` red → `6598c6c` green → `30dfa6d` refactor; notification filtering (FR-22): `36ec7fe` red → `65724de` green → `38576bf` refactor (details below); capped percentage fee: `d4e765c` red → `f1aae2a` green (the green commit deleted the test; restored); payment events reach RabbitMQ as JSON: `770ebd2` red → `6738d6e` green; events published off the request thread: `b6650ed` red → `8f60792` green |
 | Concurrency | `HardCase4`: 50 repeated two-thread races + a 20-thread race; removing the wallet lock makes 47 of 51 runs fail |
+
+### TDD evidence: notification filtering (FR-22)
+
+A customer is notified only when a payment reaches a final state: Completed, Rejected or Refunded. Events for any other state (for example Initiated or Funds Held) must produce no SMS, no push message and no notification_log row. This stops customers from receiving messages about intermediate steps.
+
+The feature was built test-first, in the red, green, refactor cycle, with one commit per step.
+
+| Step | Commit | What changed |
+|---|---|---|
+| Red | 36ec7fe "Add tests for NotificationService handling states" | Added the test ignoresStatesThatAreNotFinished to NotificationServiceTest. It sends an event in the Initiated state and verifies that the SMS gateway and the database are never touched. It failed, because the service notified on every state. |
+| Green | 65724de "Update NotificationService.java" | Added the set NOTIFY_STATES (Completed, Rejected, Refunded) and an early return at the start of notifyCustomer. This is the smallest change that makes the test pass. |
+| Refactor | 38576bf "Update NotificationService.java" and 7b8ee43 "Add test for unexpected state in NotificationService" | textFor no longer returns a generic fallback for unexpected states. It throws IllegalStateException, and the test textForUnexpectedStateFailsLoudly covers it. All other tests stayed green. |
+
+Between red and green, a few commits fixed mistakes unrelated to the logic. The test file was first placed in a wrong folder, and a duplicate CHANNELS declaration broke compilation (a956052). They changed no behaviour.
+
+Seeing the test fail first showed that it can detect the bug. A test written after the code might pass for the wrong reason.
+
+The notification tests now cover three behaviours: the state filter (this feature), the retry rule (one attempt plus three retries per channel, then UNDELIVERED), and the SMS-outage case from hard case #5, where the payment stays Completed. The CI pipeline runs all of them on every push and enforces at least 70% line coverage on the domain logic.
 
 Hard cases (brief 2.7), one automated test each:
 
@@ -129,21 +147,3 @@ refund an Unknown payment, which the brief forbids).
 What worked: giving it the brief's exact rules as constraints, and checking every claim with a test.
 
 ✍️ Team: add your own entries and numbers from Phase 1 and the other Phase 2 tracks.
-
-
-TDD evidence: notification filtering (FR-22)
-
-Feature. A customer is notified only when a payment reaches a final state: Completed, Rejected or Refunded. Events for any other state (for example Initiated or Funds Held) must produce no SMS, no push message and no notification_log row. This stops customers from receiving messages about intermediate steps.
-
-Method. The feature was built test-first, in the red, green, refactor cycle, with one commit per step.
-
-Step	Commit	What changed
-Red	36ec7fe "Add tests for NotificationService handling states"	Added the test ignoresStatesThatAreNotFinished to NotificationServiceTest. It sends an event in the Initiated state and verifies that the SMS gateway and the database are never touched. It failed, because the service notified on every state.
-Green	65724de "Update NotificationService.java"	Added the set NOTIFY_STATES (Completed, Rejected, Refunded) and an early return at the start of notifyCustomer. This is the smallest change that makes the test pass.
-Refactor	38576bf "Update NotificationService.java" and 7b8ee43 "Add test for unexpected state in NotificationService"	textFor no longer returns a generic fallback for unexpected states. It throws IllegalStateException, and the test textForUnexpectedStateFailsLoudly covers it. All other tests stayed green.
-
-Intermediate commits. Between red and green, a few commits fixed mistakes unrelated to the logic. The test file was first placed in a wrong folder, and a duplicate CHANNELS declaration broke compilation (a956052). They changed no behaviour.
-
-Why the test came first. Seeing the test fail first showed that it can detect the bug. A test written after the code might pass for the wrong reason.
-
-Result. The notification tests now cover three behaviours: the state filter (this feature), the retry rule (one attempt plus three retries per channel, then UNDELIVERED), and the SMS-outage case from hard case #5, where the payment stays Completed. The CI pipeline runs all of them on every push and enforces at least 70% line coverage on the domain logic.

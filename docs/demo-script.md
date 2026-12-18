@@ -15,7 +15,7 @@ All commands are in the README's "Demo" section; copy them from there.
 | 3:30–5:00 | `POST localhost:9000/admin/aquaco?fail=true`, pay a water bill, then `GET /wallet` and the mock SMS log | "AquaCo refuses with code AQ-503. The payment becomes Failed, the hold is released (Refunded) and the SMS says why (hard case #3)." |
 | 5:00–5:40 | `electroco?delayMs=12000`, pay, `GET /api/admin/payments/retries` | "No answer in 10 s: the payment is Unknown, the money stays held, and re-queries are scheduled at 1, 5 and 15 minutes. It is never refunded automatically." |
 | 5:40–6:20 | `POST /api/admin/reconciliation/AQUACO/run` after `aquaco?settle=<refunded reference>&amount=120.00` | "The settlement file lists a payment we have as failed: reconciliation flags it for support (hard case #7)." |
-| 6:20–7:40 | GitHub Actions: a run on `main` | "Every push: lint, 189 tests, coverage gate at 70% (we have 89%), images. On main it deploys the stack, checks health, pays a bill as a smoke test, practises a rollback to the previous image and back, and rolls back for real if anything fails." Open the coverage summary. |
+| 6:20–7:40 | GitHub Actions: a run on `main` | "Every push: lint, 192 tests, coverage gate at 70% (we have 90%), images. On main it deploys the stack, checks health, pays a bill as a smoke test, practises a rollback to the previous image and back, and rolls back for real if anything fails." Open the coverage summary. |
 | 7:40–8:00 | `docs/patterns/README.md` | "Seven patterns, ADRs for the architecture decisions, and the ElectroCo v2 change touched only one adapter." |
 
 Tips: reset the mocks between scenes with `POST localhost:9000/admin/{biller}/reset`; keep the
