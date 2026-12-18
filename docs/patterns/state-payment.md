@@ -23,7 +23,7 @@ public void refund(Payment p) {
 
 ## AI refactoring prompt
 
-> ✍️ **Owner of this module: paste the prompt you used for the State refactoring (see prompt-log.md).**
+
 
 ## AI answer (summary)
 
@@ -35,7 +35,7 @@ stored status.
 
 ## Critique of the AI answer
 
-> ✍️ **Owner of this module: write what was wrong, unnecessary or risky in the AI's answer.**
+
 
 Points to consider:
 - `UnknownState.markUnknown()` returns a new `UnknownState` (Unknown → Unknown); the brief has no
