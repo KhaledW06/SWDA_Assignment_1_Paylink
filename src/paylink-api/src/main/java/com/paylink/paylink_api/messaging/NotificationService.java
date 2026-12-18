@@ -59,12 +59,13 @@ public class NotificationService {
         log.error("{} UNDELIVERED for payment {}", channel, e.paymentId());
     }
 
-    private String textFor(PaymentFinishedEvent e) {
+    String textFor(PaymentFinishedEvent e) {
         return switch (e.state()) {
             case "COMPLETED" -> "Your payment " + e.reference() + " of " + e.amount() + " EGP was successful.";
             case "REJECTED"  -> "Your payment " + e.reference() + " was refused: " + e.reason();
-            case "REFUNDED"  -> "Your payment " + e.reference() + " failed and " + e.amount()
-                                + " EGP is back in your wallet.";
+            case "REFUNDED"  -> "Your payment " + e.reference() + " failed"
+                                + (e.reason() == null ? "" : " (" + e.reason() + ")")
+                                + " and " + e.amount() + " EGP is back in your wallet.";
             default -> "Payment " + e.reference() + " status: " + e.state();
         };
     }

@@ -65,11 +65,11 @@ public class PaymentFixture {
     /** A biller whose answers the test scripts; it counts how often it was paid. */
     public static final class ScriptedBiller implements BillerAdapter {
         private final String code;
-        final ConcurrentLinkedDeque<BillerResult> payAnswers = new ConcurrentLinkedDeque<>();
-        final ConcurrentLinkedDeque<BillerResult> statusAnswers = new ConcurrentLinkedDeque<>();
-        final AtomicInteger payCalls = new AtomicInteger();
-        final AtomicInteger statusCalls = new AtomicInteger();
-        volatile BigDecimal amountDue = new BigDecimal("350.00");
+        public final ConcurrentLinkedDeque<BillerResult> payAnswers = new ConcurrentLinkedDeque<>();
+        public final ConcurrentLinkedDeque<BillerResult> statusAnswers = new ConcurrentLinkedDeque<>();
+        public final AtomicInteger payCalls = new AtomicInteger();
+        public final AtomicInteger statusCalls = new AtomicInteger();
+        public volatile BigDecimal amountDue = new BigDecimal("350.00");
 
         ScriptedBiller(String code) {
             this.code = code;
