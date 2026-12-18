@@ -23,7 +23,7 @@ public void refund(Payment p) {
 
 ## AI refactoring prompt
 
-> ✍️ **Owner of this module: paste the prompt you used for the State refactoring (see prompt-log.md).**
+
 
 ## AI answer (summary)
 
@@ -35,13 +35,23 @@ stored status.
 
 ## Critique of the AI answer
 
-> ✍️ **Owner of this module: write what was wrong, unnecessary or risky in the AI's answer.**
+### 1. Extra transition Unknown → Unknown
+- **Issue:** `UnknownState.markUnknown()` returns a new `UnknownState`; the brief has no such
+  transition.
+- **Example:** a re-query that still gets no answer marks the payment Unknown again.
+- **Fix:** harmless, but it should be documented in the state diagram or removed.
 
-Points to consider:
-- `UnknownState.markUnknown()` returns a new `UnknownState` (Unknown → Unknown); the brief has no
-  such transition. It is harmless for retries but should be justified or removed.
-- `Payment` is not thread-safe by itself; `BillPaymentService` and `PaymentFundsService` serialise
-  changes with locks, so the state classes rely on their callers.
+### 2. Thread safety depends on the caller
+- **Issue:** `Payment` itself is not thread-safe.
+- **Example:** two threads changing the same payment without a lock could both move its state.
+- **Fix:** `BillPaymentService` and `PaymentFundsService` lock before changing a payment; every new
+  caller must do the same.
+
+### 3. Wrong transitions are blocked (kept)
+- **Issue:** none; the AI got this right.
+- **Example:** Completed → Refunded throws `IllegalPaymentStateException` instead of changing state.
+- **Fix:** kept; refunding a completed payment is a separate flow (a refund request that support
+  approves).
 
 ## Final code
 
