@@ -17,3 +17,5 @@ target/
 *.iml
 .DS_Store
 Thumbs.db
+# local build/test logs
+*.log
