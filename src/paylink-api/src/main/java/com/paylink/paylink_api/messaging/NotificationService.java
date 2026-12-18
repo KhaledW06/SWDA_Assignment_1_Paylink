@@ -66,7 +66,7 @@ public class NotificationService {
             case "REFUNDED"  -> "Your payment " + e.reference() + " failed"
                                 + (e.reason() == null ? "" : " (" + e.reason() + ")")
                                 + " and " + e.amount() + " EGP is back in your wallet.";
-            default -> "Payment " + e.reference() + " status: " + e.state();
+            default -> throw new IllegalStateException("No text for state " + e.state());            
         };
     }
 
