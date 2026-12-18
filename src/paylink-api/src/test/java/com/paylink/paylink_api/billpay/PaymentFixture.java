@@ -120,10 +120,12 @@ public class PaymentFixture {
     public final RetryScheduler retries = new RetryScheduler(clock);
     public final BillPaymentService payments;
 
-    public PaymentFixture() {
+    public PaymentFixture(BillerAdapter... extraBillers) {
         catalog.seedDefaults();
+        List<BillerAdapter> adapters = new java.util.ArrayList<>(List.of(electroCo, aquaCo, topUpNet));
+        adapters.addAll(List.of(extraBillers));
         payments = new BillPaymentService(accounts, wallets, catalog, fees, fraud, funds,
-                new BillerAdapterFactory(List.of(electroCo, aquaCo, topUpNet)), events::add, retries,
+                new BillerAdapterFactory(adapters), events::add, retries,
                 new BillPaymentProperties(null), clock);
     }
 
