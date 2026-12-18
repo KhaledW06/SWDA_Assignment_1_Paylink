@@ -9,6 +9,7 @@ import com.paylink.paylink_api.funds.PaymentFundsService;
 import com.paylink.paylink_api.messaging.PaymentEventPublisher;
 import com.paylink.paylink_api.wallet.WalletService;
 import java.time.Clock;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -24,10 +25,14 @@ public class BillPaymentConfig {
         return new RetryScheduler(clock);
     }
 
-    /** Finished payments go to RabbitMQ (exchange paylink.events) for Notifications and Reconciliation. */
-    @Bean
-    PaymentEventSink paymentEventSink(PaymentEventPublisher publisher) {
-        return publisher::publish;
+    /**
+     * Finished payments go to RabbitMQ (exchange paylink.events) for Notifications and Reconciliation,
+     * from a background thread so the broker never holds up a payment.
+     */
+    @Bean(destroyMethod = "shutdown")
+    AsyncPaymentEventSink paymentEventSink(PaymentEventPublisher publisher,
+                                           @Value("${paylink.events.queue-capacity:10000}") int queueCapacity) {
+        return new AsyncPaymentEventSink(publisher::publish, queueCapacity);
     }
 
     @Bean
