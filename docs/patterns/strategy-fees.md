@@ -49,7 +49,7 @@ strategies from `FeeProperties` and adds `apply(...)` so an admin can swap setti
 
 ## Critique of the AI answer
 
-> ✍️ **Abdelrahman: review these points and rewrite them in your own words before submission.**
+
 
 1. **Lint warning, fixed.** The first version called `apply(...)` from the constructor of a non-final class. `-Xlint:all` reported a possible `this` escape. Fixed by making `FeeCalculator` `final`.
 2. **Promotion as a wrapper is a little heavy.** Wrapping all four strategies in `PromotionFeeStrategy` (a decorator inside a strategy) works. A single `if` in `FeeCalculator` would also work, but the wrapper keeps the calculator free of rule logic, so it was kept.
