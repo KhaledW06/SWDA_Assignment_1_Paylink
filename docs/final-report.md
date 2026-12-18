@@ -8,8 +8,8 @@ is exported (maximum 15 pages).*
 | Member | Phase 2 role | Led |
 |---|---|---|
 | Abdelrahman | Architecture lead | Migrations, Accounts and Wallet, Biller Catalog, Fees (Strategy), Fraud (Chain), ADRs, quality analysis, hard cases #3 and #4 |
-| Khaled | Quality and DevOps lead | ✍️ what Khaled led |
-| Karim | Requirements and product lead | ✍️ what Karim led |
+| Khaled | Requirements and product lead | ✍️ what Khaled led |
+| Karim | Quality and DevOps lead | ✍️ what Karim led |
 
 ## 2. Architecture overview
 
