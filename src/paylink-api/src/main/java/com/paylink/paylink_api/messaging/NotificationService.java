@@ -6,12 +6,14 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import java.util.Set;
 
 @Service
 public class NotificationService {
 
     private static final Logger log = LoggerFactory.getLogger(NotificationService.class);
-    private static final List<String> CHANNELS = List.of("SMS", "PUSH"); // FR-22
+    private static final List<String> CHANNELS  = List.of("SMS", "PUSH"); // FR-22
+    private static final Set<String> NOTIFY_STATES = Set.of("COMPLETED", "REJECTED", "REFUNDED");
 
     private final SmsGateway gateway;
     private final JdbcTemplate jdbc;
@@ -28,6 +30,11 @@ public class NotificationService {
     }
 
     public void notifyCustomer(PaymentFinishedEvent e) {
+        if (!NOTIFY_STATES.contains(e.state())) {
+            return;   // FR-22: only Completed, Rejected, Refunded
+        }
+        String text = textFor(e);
+        ...
         String text = textFor(e);
         for (String channel : CHANNELS) {
             sendWithRetry(e, channel, text);
