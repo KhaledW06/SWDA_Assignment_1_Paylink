@@ -40,7 +40,7 @@ class NotificationServiceTest {
         verify(gateway, times(2)).send(any(), any(), any());   // one try each channel
         verify(jdbc, times(2)).update(contains("SET status"), eq("SENT"), eq(1), eq(1L));
     }
-}
+
     @Test
     void ignoresStatesThatAreNotFinished() {
         SmsGateway gateway = mock(SmsGateway.class);
@@ -68,3 +68,4 @@ class NotificationServiceTest {
             verify(gateway, times(2)).send(any(), any(), any());   // SMS + PUSH
         }
     }
+}
