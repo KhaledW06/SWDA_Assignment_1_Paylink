@@ -17,6 +17,22 @@ services:
       retries: 10
       start_period: 15s
 
+  # One-shot job: SQL Server does not create the application database by itself.
+  db-init:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: paylink-db-init
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    environment:
+      MSSQL_SA_PASSWORD: "${DB_PASSWORD:-ChangeMe_Strong123!}"
+      DB_NAME: "${DB_NAME:-paylink}"
+    entrypoint:
+      - /bin/bash
+      - -c
+      - /opt/mssql-tools18/bin/sqlcmd -S sqlserver -U sa -P "$$MSSQL_SA_PASSWORD" -C -Q "IF DB_ID('$$DB_NAME') IS NULL CREATE DATABASE [$$DB_NAME]"
+    restart: "no"
+
   rabbitmq:
     image: rabbitmq:3.13-management
     container_name: paylink-rabbitmq
@@ -42,7 +58,7 @@ services:
     volumes:
       - ./mock-sms:/app:ro
     ports:
-      - "8081:8081"  
+      - "8081:8081"
 
   paylink-api:
     image: ${PAYLINK_IMAGE:-paylink-api:latest}
@@ -51,12 +67,12 @@ services:
       dockerfile: Dockerfile
     container_name: paylink-api
     depends_on:
-      sqlserver:
-        condition: service_healthy
+      db-init:
+        condition: service_completed_successfully
       rabbitmq:
-        mock-sms:
-          condition: service_started
         condition: service_healthy
+      mock-sms:
+        condition: service_started
     environment:
       SPRING_DATASOURCE_URL: "jdbc:sqlserver://sqlserver:1433;databaseName=${DB_NAME:-paylink};encrypt=true;trustServerCertificate=true"
       SPRING_DATASOURCE_USERNAME: "${DB_USER:-sa}"
@@ -67,6 +83,8 @@ services:
       SPRING_RABBITMQ_PASSWORD: "${RABBIT_PASSWORD:-ChangeMe_Rabbit123!}"
       SERVER_PORT: "8080"
       SMS_GATEWAY_URL: "http://mock-sms:8081/sms"
+      FLYWAY_ENABLED: "true"
+      FLYWAY_LOCATIONS: "filesystem:/app/migrations"
     ports:
       - "${APP_PORT:-8080}:8080"
 
