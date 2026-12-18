@@ -10,10 +10,10 @@ money path, events for notifications and reconciliation, one database with per-m
 | In-process calls for fraud, fee, hold | Microseconds per call; no network hop between modules | ADR 0001 |
 | Wallet lock is **per wallet**, not global | 100 payments/s from different customers do not wait for each other. Only payments on the *same* wallet are serialised, which is required for correctness. | `WalletService.hold`, `HardCase4ConcurrentPaymentsTest` (20 threads) |
 | Notifications are async | `POST /payments` does not wait for SMS (3 retries × 1 s would otherwise add up to ~4 s) | ADR 0002 |
-| Biller latency | AquaCo takes 2–4 s per call. With a blocking thread per request, 100 req/s × 4 s ≈ 400 threads busy. Needs a large enough Tomcat pool or virtual threads (Java 21: `spring.threads.virtual.enabled=true`). | To be measured by the load test |
+| Biller latency | AquaCo takes 2–4 s per call. With a blocking thread per request, 100 req/s × 4 s ≈ 400 threads busy. Needs a large enough Tomcat pool or virtual threads (Java 21: `spring.threads.virtual.enabled=true`). | Load test: ElectroCo mock path measured; AquaCo's 2–4 s path not load-tested yet |
 | Balance = sum of the ledger | Cost grows with the number of entries per wallet. Fine for a demo; production would add a periodic balance snapshot and sum only newer entries. | Known limit |
 
-**Status:** the design should support the target. The number itself must come from the load test in the pipeline (the team's k6/JMeter run). It has not been measured yet.
+**Status:** measured with `loadtest/LoadTest.java` (see `load-test.md`): 100 payments/s were sustained for 60 s in all six follow-up runs, every payment completed, median latency 2–5 ms, also with the broker down.
 
 ## Availability — "a biller outage does not stop payments to other billers" (NFR Resilience)
 
