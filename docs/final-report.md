@@ -144,4 +144,9 @@ on a clean build (lint warnings), and business rules it did not weigh on its own
 refund an Unknown payment, which the brief forbids).
 What worked: giving it the brief's exact rules as constraints, and checking every claim with a test.
 
-✍️ Team: add your own entries and numbers from Phase 1 and the other Phase 2 tracks.
+
+
+
+## 8. How to start the program 
+
+Run & debug the program and after it started use this link  http://localhost:8080/swagger-ui.html to open the websit  
