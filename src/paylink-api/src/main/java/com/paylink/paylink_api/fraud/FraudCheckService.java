@@ -1,66 +1,37 @@
 package com.paylink.paylink_api.fraud;
 
-import com.paylink.paylink_api.accounts.VerificationLevel;
-import java.math.BigDecimal;
+import com.paylink.paylink_api.fraud.chain.BlockedAccountRule;
+import com.paylink.paylink_api.fraud.chain.DailyLimitRule;
+import com.paylink.paylink_api.fraud.chain.FraudRule;
+import com.paylink.paylink_api.fraud.chain.PaymentAmountRule;
+import com.paylink.paylink_api.fraud.chain.VelocityBlockRegistry;
+import com.paylink.paylink_api.fraud.chain.VelocityRule;
 import java.time.Instant;
-import java.util.ArrayDeque;
-import java.util.Deque;
-import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 
+/**
+ * Public entry point of the Fraud Checks module. Builds the rule chain once:
+ * blocked account -> amount bounds -> daily limit -> velocity.
+ */
 public class FraudCheckService {
 
-    private final FraudProperties properties;
-    private final AccountBlockLookup blockLookup;
-    private final Map<UUID, Deque<Instant>> recentPayments = new ConcurrentHashMap<>();
-    private final Map<UUID, Instant> blockedUntil = new ConcurrentHashMap<>();
+    private final VelocityBlockRegistry velocityBlocks = new VelocityBlockRegistry();
+    private final FraudRule chain;
 
-    public FraudCheckService(FraudProperties properties, AccountBlockLookup blockLookup) {
-        this.properties = properties;
-        this.blockLookup = blockLookup;
+    public FraudCheckService(FraudProperties properties, AccountBlockLookup supportBlocks) {
+        FraudRule first = new BlockedAccountRule(supportBlocks, velocityBlocks);
+        first.linkWith(new PaymentAmountRule(properties.minPayment(), properties.maxPayment()))
+             .linkWith(new DailyLimitRule(properties.dailyLimitBasic(), properties.dailyLimitVerified()))
+             .linkWith(new VelocityRule(properties.velocityMaxPayments(), properties.velocityWindow(),
+                     properties.velocityBlock(), velocityBlocks));
+        this.chain = first;
     }
 
     public FraudCheckResult check(FraudCheckRequest request) {
-        UUID account = request.accountId();
-        Instant at = request.at();
-
-        if (blockLookup.isBlocked(account) || isTemporarilyBlocked(account, at)) {
-            return FraudCheckResult.reject("BLOCKED_ACCOUNT", "Account is blocked");
-        }
-
-        if (request.amount().compareTo(properties.minPayment()) < 0
-                || request.amount().compareTo(properties.maxPayment()) > 0) {
-            return FraudCheckResult.reject("PAYMENT_AMOUNT", "Amount must be between "
-                    + properties.minPayment() + " and " + properties.maxPayment() + " EGP");
-        }
-
-        BigDecimal limit = request.level() == VerificationLevel.VERIFIED
-                ? properties.dailyLimitVerified()
-                : properties.dailyLimitBasic();
-        if (request.spentToday().add(request.amount()).compareTo(limit) > 0) {
-            return FraudCheckResult.reject("DAILY_LIMIT", "Daily limit of " + limit + " EGP would be exceeded");
-        }
-
-        Deque<Instant> times = recentPayments.computeIfAbsent(account, k -> new ArrayDeque<>());
-        synchronized (times) {
-            Instant windowStart = at.minus(properties.velocityWindow());
-            while (!times.isEmpty() && !times.peekFirst().isAfter(windowStart)) {
-                times.pollFirst();
-            }
-            times.addLast(at);
-            if (times.size() > properties.velocityMaxPayments()) {
-                blockedUntil.put(account, at.plus(properties.velocityBlock()));
-                return FraudCheckResult.reject("VELOCITY", "More than " + properties.velocityMaxPayments()
-                        + " payments in " + properties.velocityWindow().toSeconds() + " seconds");
-            }
-        }
-
-        return FraudCheckResult.approve();
+        return chain.check(request);
     }
 
     public boolean isTemporarilyBlocked(UUID accountId, Instant at) {
-        Instant until = blockedUntil.get(accountId);
-        return until != null && at.isBefore(until);
+        return velocityBlocks.isBlocked(accountId, at);
     }
 }
