@@ -8,8 +8,8 @@ is exported (maximum 15 pages).*
 | Member | Phase 2 role | Led |
 |---|---|---|
 | Abdelrahman | Architecture lead | Migrations, Accounts and Wallet, Biller Catalog, Fees (Strategy), Fraud (Chain), ADRs, quality analysis, hard cases #3 and #4 |
-| ✍️ | Quality and DevOps lead | ✍️ |
-| ✍️ | Requirements and product lead | ✍️ |
+| Khaled | Quality and DevOps lead | ✍️ what Khaled led |
+| Karim | Requirements and product lead | ✍️ what Karim led |
 
 ## 2. Architecture overview
 
@@ -71,9 +71,9 @@ test, and two configuration lines. Evidence and file list:
 
 | | Result |
 |---|---|
-| Automated tests | **176**, 0 failures (`./mvnw verify`) |
+| Automated tests | **184**, 0 failures (`./mvnw verify`) |
 | Line coverage, domain logic | **90.3%** (gate: 70%, enforced by JaCoCo in the build) |
-| TDD evidence | Fees: `0f15740` red → `e6c99d0` green → `85674c4` refactor; Fraud: `1c77f02` → `239bf0d` → `71230ea`; ✍️ third feature |
+| TDD evidence | Fees: `0f15740` red → `e6c99d0` green → `85674c4` refactor; Fraud: `1c77f02` → `239bf0d` → `71230ea`; Refunds of completed payments (FR-27): `af53a15` red → `6598c6c` green → `30dfa6d` refactor |
 | Concurrency | `HardCase4`: 50 repeated two-thread races + a 20-thread race; removing the wallet lock makes 47 of 51 runs fail |
 
 Hard cases (brief 2.7), one automated test each:
@@ -89,7 +89,9 @@ Hard cases (brief 2.7), one automated test each:
 | 7 settlement mismatch | `hardcases/HardCase7SettlementMismatchTest` |
 | 8 new biller | `hardcases/HardCase8NewBillerTest` |
 
-✍️ Performance (100 payments/s for 1 minute): not measured yet; add the load-test result here.
+Performance (100 payments/s for 1 minute), details in [load-test.md](load-test.md): the rate was
+sustained and all 6000 payments completed in 3 of 4 valid full runs (median 2–5 ms), but two runs
+had 6–8 s stalls whose cause is not yet found. Measured on one laptop without Docker or RabbitMQ.
 
 ## 6. Pipeline
 
