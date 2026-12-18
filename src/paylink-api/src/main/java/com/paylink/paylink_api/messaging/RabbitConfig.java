@@ -1,6 +1,8 @@
 package com.paylink.paylink_api.messaging;
 
 import org.springframework.amqp.core.*;
+import org.springframework.amqp.support.converter.JacksonJsonMessageConverter;
+import org.springframework.amqp.support.converter.MessageConverter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -35,5 +37,14 @@ public class RabbitConfig {
     @Bean
     Binding reconciliationBinding() {
         return BindingBuilder.bind(reconciliationQueue()).to(paylinkExchange()).with("payment.*");
+    }
+
+    // Events travel as JSON. Without this bean Spring falls back to SimpleMessageConverter, which
+    // refuses the PaymentFinishedEvent record, so no event would ever leave the API
+    // (PaymentEventSerializationTest).
+    @Bean
+    MessageConverter jsonMessageConverter() {
+        // only our own event classes may be created from a message
+        return new JacksonJsonMessageConverter("com.paylink.paylink_api.messaging");
     }
 }
