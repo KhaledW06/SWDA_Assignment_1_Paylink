@@ -98,6 +98,10 @@ services:
       SERVER_PORT: "8080"
       SMS_GATEWAY_URL: "http://mock-sms:8081/sms"
       FLYWAY_ENABLED: "true"
+      ELECTROCO_URL: "http://mock-billers:9000/electroco"
+      AQUACO_URL: "http://mock-billers:9000/aquaco"
+      TOPUPNET_URL: "http://mock-billers:9000/topupnet"
+      CALLBACK_BASE_URL: "http://paylink-api:8080"
       FLYWAY_LOCATIONS: "filesystem:/app/migrations"
     ports:
       - "${APP_PORT:-8080}:8080"
