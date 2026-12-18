@@ -137,6 +137,7 @@
                                         <include>com/paylink/paylink_api/billpay/*</include>
                                         <include>com/paylink/paylink_api/billers/*</include>
                                         <include>com/paylink/paylink_api/reconciliation/*</include>
+                                        <include>com/paylink/paylink_api/refunds/*</include>
                                     </includes>
                                     <excludes>
                                         <exclude>**/*Controller*</exclude>
