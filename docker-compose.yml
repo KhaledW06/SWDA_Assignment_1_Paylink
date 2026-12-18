@@ -99,6 +99,7 @@ services:
       SMS_GATEWAY_URL: "http://mock-sms:8081/sms"
       FLYWAY_ENABLED: "true"
       ELECTROCO_URL: "http://mock-billers:9000/electroco"
+      ELECTROCO_V2_SECRET: "${ELECTROCO_V2_SECRET:-electroco-demo-secret}"
       AQUACO_URL: "http://mock-billers:9000/aquaco"
       TOPUPNET_URL: "http://mock-billers:9000/topupnet"
       CALLBACK_BASE_URL: "http://paylink-api:8080"

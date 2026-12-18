@@ -22,7 +22,11 @@ import org.junit.jupiter.api.Test;
 /** Adapters against a tiny in-process HTTP stub, so protocol mapping and timeouts are tested without Docker. */
 class BillerAdaptersTest {
 
+    private static final String SECRET = "test-secret";
+
     private HttpServer server;
+    private final AtomicReference<String> lastSignature = new AtomicReference<>();
+    private final AtomicReference<String> lastPath = new AtomicReference<>();
     private final AtomicReference<String> lastBody = new AtomicReference<>();
     private volatile int status = 200;
     private volatile String reply = "";
@@ -33,6 +37,8 @@ class BillerAdaptersTest {
         server = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
         server.createContext("/", ex -> {
             lastBody.set(new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            lastSignature.set(ex.getRequestHeaders().getFirst("X-Signature"));
+            lastPath.set(ex.getRequestURI().getPath());
             try {
                 Thread.sleep(delayMs);
             } catch (InterruptedException e) {
@@ -62,31 +68,34 @@ class BillerAdaptersTest {
     }
 
     @Test
-    void electroCoInquiryReadsAmountDue() {
-        reply = "{\"meterNumber\":\"123456789\",\"amountDue\":\"350.00\"}";
+    void electroCoV2InquiryConvertsPiastersToPounds() {
+        reply = "{\"meter_id\":\"123456789\",\"due_piasters\":35000}";
 
-        BillInquiry bill = new ElectroCoAdapter(props(Duration.ofSeconds(2))).inquire("123456789");
+        BillInquiry bill = new ElectroCoAdapter(props(Duration.ofSeconds(2)), SECRET).inquire("123456789");
 
         assertEquals(new BigDecimal("350.00"), bill.amountDue());
+        assertEquals("/electroco/v2/bills/123456789", lastPath.get());
     }
 
     @Test
-    void electroCoPaidIsConfirmedAndSendsTheReference() {
-        reply = "{\"status\":\"PAID\",\"receipt\":\"EC-1\"}";
+    void electroCoV2PaymentUsesNewFieldsPiastersAndASignature() {
+        reply = "{\"result\":\"SUCCESS\",\"receipt_no\":\"EC2-1\"}";
+        ElectroCoAdapter adapter = new ElectroCoAdapter(props(Duration.ofSeconds(2)), SECRET);
 
-        BillerResult result = new ElectroCoAdapter(props(Duration.ofSeconds(2))).pay(request("350.00"));
+        BillerResult result = adapter.pay(request("350.00"));
 
         assertEquals(BillerResult.Outcome.CONFIRMED, result.outcome());
-        assertTrue(lastBody.get().contains("\"reference\":\"PAY-1\""));
-        assertTrue(lastBody.get().contains("\"amount\":\"350.00\""));
+        assertEquals("{\"meter_id\":\"123456789\",\"amount_piasters\":35000,\"payment_ref\":\"PAY-1\"}", lastBody.get());
+        assertEquals(adapter.sign(lastBody.get()), lastSignature.get());
+        assertEquals(64, lastSignature.get().length(), "hex HMAC-SHA256");
     }
 
     @Test
-    void electroCoRefusalKeepsTheBillersErrorCode() {
+    void electroCoV2RefusalKeepsTheBillersErrorCode() {
         status = 422;
-        reply = "{\"status\":\"REFUSED\",\"error\":\"EC-500\",\"message\":\"Meter is closed\"}";
+        reply = "{\"result\":\"REFUSED\",\"error_code\":\"EC-500\",\"error_text\":\"Meter is closed\"}";
 
-        BillerResult result = new ElectroCoAdapter(props(Duration.ofSeconds(2))).pay(request("350.00"));
+        BillerResult result = new ElectroCoAdapter(props(Duration.ofSeconds(2)), SECRET).pay(request("350.00"));
 
         assertEquals(BillerResult.Outcome.REFUSED, result.outcome());
         assertEquals("EC-500", result.code());
@@ -94,11 +103,18 @@ class BillerAdaptersTest {
     }
 
     @Test
+    void piasterConversionIsExact() {
+        assertEquals(1, ElectroCoAdapter.toPiasters(new BigDecimal("0.01")));
+        assertEquals(35050, ElectroCoAdapter.toPiasters(new BigDecimal("350.5")));
+        assertEquals(new BigDecimal("0.05"), ElectroCoAdapter.toPounds(5));
+    }
+
+    @Test
     void slowBillerBecomesTimeoutNotAnException() {
         delayMs = 1500;
-        reply = "{\"status\":\"PAID\"}";
+        reply = "{\"result\":\"SUCCESS\"}";
 
-        BillerResult result = new ElectroCoAdapter(props(Duration.ofMillis(300))).pay(request("350.00"));
+        BillerResult result = new ElectroCoAdapter(props(Duration.ofMillis(300)), SECRET).pay(request("350.00"));
 
         assertEquals(BillerResult.Outcome.TIMEOUT, result.outcome());
     }
@@ -146,7 +162,7 @@ class BillerAdaptersTest {
     @Test
     void factoryFindsAdaptersByBillerCodeIgnoringCase() {
         BillerProperties p = props(Duration.ofSeconds(1));
-        ElectroCoAdapter electro = new ElectroCoAdapter(p);
+        ElectroCoAdapter electro = new ElectroCoAdapter(p, SECRET);
         BillerAdapterFactory factory = new BillerAdapterFactory(List.of(electro, new AquaCoAdapter(p), new TopUpNetAdapter(p)));
 
         assertSame(electro, factory.forBiller("electroco"));
@@ -159,6 +175,6 @@ class BillerAdaptersTest {
         server.stop(0);
 
         assertThrows(BillerUnavailableException.class,
-                () -> new ElectroCoAdapter(props(Duration.ofSeconds(1))).inquire("123456789"));
+                () -> new ElectroCoAdapter(props(Duration.ofSeconds(1)), SECRET).inquire("123456789"));
     }
 }
