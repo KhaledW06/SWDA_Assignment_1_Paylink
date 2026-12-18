@@ -1,37 +1,47 @@
 package com.paylink.paylink_api.messaging;
 
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.time.Duration;
-import java.util.Map;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
-import org.springframework.http.client.SimpleClientHttpRequestFactory;
-import org.springframework.web.client.RestClient;
-
 
 @Component
 public class HttpSmsGateway implements SmsGateway {
 
-    private final RestTemplate http;
+    private final HttpClient http = HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(2)).build();
     private final String url;
 
-    public HttpSmsGateway(@Value("${sms.gateway.url}") String url) {
-        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
-        factory.setConnectTimeout(Duration.ofSeconds(2));
-        factory.setReadTimeout(Duration.ofSeconds(3));
-
-        this.http = RestClient.builder()
-                .requestFactory(factory)
-                .build();
+    public HttpSmsGateway(@Value("${sms.gateway.url:http://localhost:8081/sms}") String url) {
         this.url = url;
     }
+
     @Override
     public void send(String channel, String to, String text) {
-        // a 503 or a connection error throws an exception, which the service catches
-        http.post()
-                .uri(url)
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(Map.of("channel", channel, "to", to, "text", text))
-                .retrieve()
-                .toBodilessEntity();
+        String json = "{\"channel\":\"" + esc(channel) + "\",\"to\":\"" + esc(to)
+                + "\",\"text\":\"" + esc(text) + "\"}";
+        try {
+            HttpRequest req = HttpRequest.newBuilder(URI.create(url))
+                    .timeout(Duration.ofSeconds(3))
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(json)).build();
+            HttpResponse<String> res = http.send(req, HttpResponse.BodyHandlers.ofString());
+            if (res.statusCode() >= 300) {
+                throw new IllegalStateException("SMS gateway returned " + res.statusCode());
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(e);
+        } catch (IOException e) {
+            throw new IllegalStateException("SMS gateway unreachable: " + e.getMessage(), e);
+        }
+    }
+
+    private static String esc(String s) {
+        return s.replace("\\", "\\\\").replace("\"", "\\\"");
     }
 }
