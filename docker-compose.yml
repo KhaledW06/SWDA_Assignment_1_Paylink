@@ -60,6 +60,18 @@ services:
     ports:
       - "8081:8081"
 
+  # ElectroCo (v1 + v2), AquaCo and TopUpNet mock servers with failure switches (POST /admin/{biller})
+  mock-billers:
+    build:
+      context: ./mock-billers
+    image: ${MOCK_BILLERS_IMAGE:-paylink-mock-billers:latest}
+    container_name: paylink-mock-billers
+    environment:
+      ELECTROCO_V2_SECRET: "${ELECTROCO_V2_SECRET:-electroco-demo-secret}"
+      TOPUPNET_CALLBACK_DELAY_MS: "3000"
+    ports:
+      - "9000:9000"
+
   paylink-api:
     image: ${PAYLINK_IMAGE:-paylink-api:latest}
     build:
@@ -72,6 +84,8 @@ services:
       rabbitmq:
         condition: service_healthy
       mock-sms:
+        condition: service_started
+      mock-billers:
         condition: service_started
     environment:
       SPRING_DATASOURCE_URL: "jdbc:sqlserver://sqlserver:1433;databaseName=${DB_NAME:-paylink};encrypt=true;trustServerCertificate=true"
