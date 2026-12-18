@@ -109,19 +109,18 @@ Deployment options are compared in [deployment-comparison.md](deployment-compari
 
 ## 7. Lessons about AI
 
-Numbers from [prompt-log.md](prompt-log.md), Phase 2 entries 1–13 (architecture track):
+Numbers from [prompt-log.md](prompt-log.md), Phase 2, architecture track (Abdelrahman):
 
 | | Count |
 |---|---|
-| Phase 2 prompt-log entries | 13 |
-| AI outputs fixed or rejected | 9 (#2, #3, #5, #6, #7, #8, #10, #11, #12) |
-| Caught by the session's own lint/tests | 3 (#2, #9, #12) |
-| Accepted as is or with a note | 3 (#1 pending review, #4, #13) |
+| Phase 2 prompt-log entries | 4 |
+| AI outputs fixed | 3 (#1 refund on a non-Failed payment, #2 one escape for JSON and XML, #4 lint checked on an incremental build) |
+| AI suggestions rejected | 1 (#3 refunding an Unknown payment when the biller says "not found") |
 
 Where AI helped: boilerplate-heavy code with clear rules (adapters, ledger, tests for every hard
 case), and keeping documents consistent with the code. Where it failed: details that only show up
-on a clean build or a concurrent run (lint warnings, race conditions), and statements of fact
-about the repository (the ADR that claimed a consumer existed; a hash that changed after amend).
+on a clean build (lint warnings), and business rules it did not weigh on its own (it offered to
+refund an Unknown payment, which the brief forbids).
 What worked: giving it the brief's exact rules as constraints, and checking every claim with a test.
 
 ✍️ Team: add your own entries and numbers from Phase 1 and the other Phase 2 tracks.
