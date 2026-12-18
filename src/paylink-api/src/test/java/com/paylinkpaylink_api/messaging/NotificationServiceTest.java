@@ -41,3 +41,30 @@ class NotificationServiceTest {
         verify(jdbc, times(2)).update(contains("SET status"), eq("SENT"), eq(1), eq(1L));
     }
 }
+    @Test
+    void ignoresStatesThatAreNotFinished() {
+        SmsGateway gateway = mock(SmsGateway.class);
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        PaymentFinishedEvent initiated = new PaymentFinishedEvent(UUID.randomUUID(), "R2",
+                UUID.randomUUID(), "INITIATED", null, new BigDecimal("10.00"), Instant.now());
+
+        new NotificationService(gateway, jdbc, 3, 0).notifyCustomer(initiated);
+
+        verifyNoInteractions(gateway);
+        verifyNoInteractions(jdbc);
+    }
+
+    @Test
+    void sendsForRejectedAndRefundedToo() {
+        for (String state : new String[] {"REJECTED", "REFUNDED"}) {
+            SmsGateway gateway = mock(SmsGateway.class);
+            JdbcTemplate jdbc = mock(JdbcTemplate.class);
+            when(jdbc.queryForObject(anyString(), eq(Long.class), any(), any())).thenReturn(1L);
+            PaymentFinishedEvent e = new PaymentFinishedEvent(UUID.randomUUID(), "R3",
+                    UUID.randomUUID(), state, "insufficient funds", new BigDecimal("5.00"), Instant.now());
+
+            new NotificationService(gateway, jdbc, 3, 0).notifyCustomer(e);
+
+            verify(gateway, times(2)).send(any(), any(), any());   // SMS + PUSH
+        }
+    }
