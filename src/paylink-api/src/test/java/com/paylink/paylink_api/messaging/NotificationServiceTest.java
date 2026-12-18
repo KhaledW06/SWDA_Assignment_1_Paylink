@@ -80,4 +80,14 @@ class NotificationServiceTest {
         org.junit.jupiter.api.Assertions.assertTrue(text.contains("AQ-422 Amount is above the bill amount"), text);
         org.junit.jupiter.api.Assertions.assertTrue(text.contains("122.50 EGP is back in your wallet"), text);
     }
+
+    @Test
+    void textForUnexpectedStateFailsLoudly() {
+        PaymentFinishedEvent initiated = new PaymentFinishedEvent(UUID.randomUUID(), "R9",
+                UUID.randomUUID(), "INITIATED", null, new BigDecimal("1.00"), Instant.now());
+        NotificationService service = new NotificationService(mock(SmsGateway.class), mock(JdbcTemplate.class), 3, 0);
+
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class,
+                () -> service.textFor(initiated));
+    }    
 }
