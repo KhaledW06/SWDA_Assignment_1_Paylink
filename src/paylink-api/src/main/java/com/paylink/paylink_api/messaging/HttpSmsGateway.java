@@ -22,8 +22,8 @@ public class HttpSmsGateway implements SmsGateway {
 
     @Override
     public void send(String channel, String to, String text) {
-        String json = "{"channel":"" + esc(channel) + "","to":"" + esc(to)
-                + "","text":"" + esc(text) + ""}";
+        String json = "{"channel":"" + esc(channel) + "","to":"" + esc(to);
+                + "","text":"" + esc(text) + "}";
         try {
             HttpRequest req = HttpRequest.newBuilder(URI.create(url))
                     .timeout(Duration.ofSeconds(3))
@@ -42,6 +42,6 @@ public class HttpSmsGateway implements SmsGateway {
     }
 
     private static String esc(String s) {
-        return s.replace("\", "\\").replace(""", "\"");
+        return s.replace("\", "\\").replace(""", "\");
     }
 }
