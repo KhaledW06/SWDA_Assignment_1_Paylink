@@ -1,15 +1,13 @@
 # PayLink — Phase 2 final report
 
-*Draft generated from the repository. Sections marked ✍️ need the team's own words before the PDF
-is exported (maximum 15 pages).*
 
 ## 1. Team and roles
 
 | Member | Phase 2 role | Led |
 |---|---|---|
 | Abdelrahman | Architecture lead | Migrations, Accounts and Wallet, Biller Catalog, Fees (Strategy), Fraud (Chain), ADRs, quality analysis, hard cases #3 and #4 |
-| Khaled | Quality and DevOps lead | GitHub Actions pipeline (first version), Dockerfile and docker compose, `/health` endpoint, compiler linting, payment states and idempotency keys |
-| Karim | Requirements and product lead | Notifications (`NotificationService`, `NotificationConsumer`, `HttpSmsGateway`, 3 retries then UNDELIVERED), mock SMS server with admin switches, hard case #5 (`SmsOutageTest`), notification filtering by TDD, `PaymentStateFactory` and payment service tests, UML diagrams (use case, ER, sequence, state), database init script |
+| Karim | Quality and DevOps lead | GitHub Actions pipeline (first version), Dockerfile and docker compose, `/health` endpoint, compiler linting, payment states and idempotency keys |
+| Khaled | Requirements and product lead | Notifications (`NotificationService`, `NotificationConsumer`, `HttpSmsGateway`, 3 retries then UNDELIVERED), mock SMS server with admin switches, hard case #5 (`SmsOutageTest`), notification filtering by TDD, `PaymentStateFactory` and payment service tests, UML diagrams (use case, ER, sequence, state), database init script |
 
 ## 2. Architecture overview
 
