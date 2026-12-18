@@ -35,7 +35,7 @@ An abstract `FraudRule` with `linkWith(next)` and a final template method `check
 
 ## Critique of the AI answer
 
-> ✍️ **Abdelrahman: review these points and rewrite them in your own words before submission.**
+
 
 1. **Order is a business decision, not a detail.** Velocity is last, so attempts already rejected for amount or daily limit do not count towards the 5-in-60 s rule. That is our reading of the brief ("payments", not "attempts"). It is recorded here because the AI did not flag it.
 2. **Memory growth.** `VelocityRule` keeps a deque per account forever. Old timestamps are trimmed only when that same account pays again. With millions of accounts this leaks. A scheduled cleanup or a cache with expiry would fix it.
