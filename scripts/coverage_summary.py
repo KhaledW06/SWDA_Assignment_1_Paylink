@@ -7,6 +7,10 @@ DOMAIN = ("accounts", "wallet", "catalog", "fees", "fraud", "funds", "payment", 
           "reconciliation")
 
 path = sys.argv[1]
+import os
+if not os.path.exists(path):
+    print("Coverage report not produced (an earlier step failed).")
+    sys.exit(0)
 covered, missed = defaultdict(int), defaultdict(int)
 with open(path, newline="", encoding="utf-8") as f:
     for row in csv.DictReader(f):
