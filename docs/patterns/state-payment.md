@@ -35,15 +35,23 @@ stored status.
 
 ## Critique of the AI answer
 
-`UnknownState.markUnknown()` allows Unknown → Unknown. It is harmless (a retry that still gets no
-answer), but it is not in the brief, so it should be documented or removed.
+### 1. Extra transition Unknown → Unknown
+- **Issue:** `UnknownState.markUnknown()` returns a new `UnknownState`; the brief has no such
+  transition.
+- **Example:** a re-query that still gets no answer marks the payment Unknown again.
+- **Fix:** harmless, but it should be documented in the state diagram or removed.
 
-`Payment` itself is not thread-safe. It is safe only because `BillPaymentService` and
-`PaymentFundsService` lock before changing it. If someone calls it without the lock, it can break.
+### 2. Thread safety depends on the caller
+- **Issue:** `Payment` itself is not thread-safe.
+- **Example:** two threads changing the same payment without a lock could both move its state.
+- **Fix:** `BillPaymentService` and `PaymentFundsService` lock before changing a payment; every new
+  caller must do the same.
 
-Each state class allows only its own transitions. A wrong move (for example Completed → Refunded)
-throws `IllegalPaymentStateException` instead of silently changing the state. Refunding a completed
-payment is a separate flow: a refund request that support approves.
+### 3. Wrong transitions are blocked (kept)
+- **Issue:** none; the AI got this right.
+- **Example:** Completed → Refunded throws `IllegalPaymentStateException` instead of changing state.
+- **Fix:** kept; refunding a completed payment is a separate flow (a refund request that support
+  approves).
 
 ## Final code
 

@@ -40,19 +40,28 @@ the next attempt. `GET /api/admin/payments/retries` lists the pending commands.
 
 ## Critique of the AI answer
 
-It gave two methods the same name (`describe`), so the code did not compile. I renamed the helper
-to `reasonOf`.
+### 1. Name clash
+- **Issue:** the AI gave the command method and a private helper the same name, `describe`.
+- **Example:** the inner class did not compile.
+- **Fix:** renamed the helper to `reasonOf`.
 
-The AI suggested refunding when the biller says "not found". I rejected it: the biller may still
-process the payment, so the customer could get the service and the money back. The brief says only
-reconciliation decides.
+### 2. Refunding when the biller says "not found" (rejected)
+- **Issue:** the AI suggested treating `NOT_FOUND` on re-query as a refusal and refunding.
+- **Example:** the biller may still be processing the payment; the customer would get the service
+  and the money back.
+- **Fix:** rejected; `NOT_FOUND` means "try again", and only reconciliation can fail an Unknown
+  payment (brief 2.5).
 
-Retry commands are kept in memory, so a restart loses them. It is still safe: the money stays held
-and reconciliation settles the payment later. The fix is to save the commands in the database; they
-are plain objects, which is exactly why Command makes this easy.
+### 3. Commands kept in memory
+- **Issue:** scheduled re-queries live only in memory.
+- **Example:** if the app restarts, the 5- and 15-minute retries are lost.
+- **Fix:** accepted for now, because it is still safe: the money stays held and reconciliation
+  settles the payment. The real fix is saving the commands in the database (they are plain objects).
 
-`runDue(Instant)` lets the test move a fake clock to 1, 5 and 15 minutes and check exactly 3
-re-queries, without waiting 15 real minutes.
+### 4. Testing without waiting (kept)
+- **Issue:** none; the AI got this right.
+- **Example:** `runDue(Instant)` lets the test move a fake clock to 1, 5 and 15 minutes.
+- **Fix:** kept; the test checks exactly 3 re-queries without waiting 15 real minutes.
 
 ## Final code
 
