@@ -31,14 +31,16 @@ completed even when the SMS provider is down. Reconciliation runs nightly and is
 2. **Asynchronous events over RabbitMQ** once a payment reaches an outcome. `PaymentEventPublisher`
    sends a `PaymentFinishedEvent` to the topic exchange with routing key `payment.<state>`.
    `NotificationConsumer` sends SMS and push with 3 retries, then marks the message undelivered.
-   Reconciliation is planned to consume the same events to build its own view, then compare it
-   nightly with the biller's settlement file. That consumer is not built yet.
+   `ReconciliationConsumer` reads the same events from its own `reconciliation.queue` into an
+   `EventJournal` (its own view, used for daily totals, FR-28). The nightly job compares each
+   biller's settlement file with PayLink's payments through the `PaymentRecords` port and flags
+   differences for support; it can only settle `Unknown` payments, never change a final state.
 3. The money code reaches the broker only through the `RefundNotifier` port. If publishing throws,
    the refund still stands and a warning is logged (tested in `HardCase3BillerRefusalRefundTest`).
 
 ## Consequences
 
 - ✅ Failure of Notifications cannot roll back or delay money movements.
-- ✅ Adding a new consumer (for example email, or a daily-totals report for FR-28) means a new queue binding. The publisher does not change (Observer style).
+- ✅ Adding a new consumer means a new queue binding; the publisher does not change (Observer style). Reconciliation's daily totals (FR-28) were added this way.
 - ⚠️ Events are published after the state change but outside a DB transaction, so an event can be lost if the process dies in between. A transactional outbox table is the known fix. It is not built yet.
-- ⚠️ Consumers must be idempotent, because RabbitMQ delivers at least once. `notification_log` stores the payment id, so duplicates can be detected.
+- ⚠️ Consumers must be idempotent, because RabbitMQ delivers at least once. `notification_log` stores the payment id, so duplicates can be detected; `EventJournal` keys events by reference, so a redelivered event is counted once.

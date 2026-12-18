@@ -17,6 +17,22 @@ services:
       retries: 10
       start_period: 15s
 
+  # One-shot job: SQL Server does not create the application database by itself.
+  db-init:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: paylink-db-init
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    environment:
+      MSSQL_SA_PASSWORD: "${DB_PASSWORD:-ChangeMe_Strong123!}"
+      DB_NAME: "${DB_NAME:-paylink}"
+    entrypoint:
+      - /bin/bash
+      - -c
+      - /opt/mssql-tools18/bin/sqlcmd -S sqlserver -U sa -P "$$MSSQL_SA_PASSWORD" -C -Q "IF DB_ID('$$DB_NAME') IS NULL CREATE DATABASE [$$DB_NAME]"
+    restart: "no"
+
   rabbitmq:
     image: rabbitmq:3.13-management
     container_name: paylink-rabbitmq
@@ -42,7 +58,19 @@ services:
     volumes:
       - ./mock-sms:/app:ro
     ports:
-      - "8081:8081"  
+      - "8081:8081"
+
+  # ElectroCo (v1 + v2), AquaCo and TopUpNet mock servers with failure switches (POST /admin/{biller})
+  mock-billers:
+    build:
+      context: ./mock-billers
+    image: ${MOCK_BILLERS_IMAGE:-paylink-mock-billers:latest}
+    container_name: paylink-mock-billers
+    environment:
+      ELECTROCO_V2_SECRET: "${ELECTROCO_V2_SECRET:-electroco-demo-secret}"
+      TOPUPNET_CALLBACK_DELAY_MS: "3000"
+    ports:
+      - "9000:9000"
 
   paylink-api:
     image: ${PAYLINK_IMAGE:-paylink-api:latest}
@@ -51,12 +79,14 @@ services:
       dockerfile: Dockerfile
     container_name: paylink-api
     depends_on:
-      sqlserver:
-        condition: service_healthy
+      db-init:
+        condition: service_completed_successfully
       rabbitmq:
-        mock-sms:
-          condition: service_started
         condition: service_healthy
+      mock-sms:
+        condition: service_started
+      mock-billers:
+        condition: service_started
     environment:
       SPRING_DATASOURCE_URL: "jdbc:sqlserver://sqlserver:1433;databaseName=${DB_NAME:-paylink};encrypt=true;trustServerCertificate=true"
       SPRING_DATASOURCE_USERNAME: "${DB_USER:-sa}"
@@ -67,6 +97,14 @@ services:
       SPRING_RABBITMQ_PASSWORD: "${RABBIT_PASSWORD:-ChangeMe_Rabbit123!}"
       SERVER_PORT: "8080"
       SMS_GATEWAY_URL: "http://mock-sms:8081/sms"
+      FLYWAY_ENABLED: "true"
+      ELECTROCO_URL: "http://mock-billers:9000/electroco"
+      ELECTROCO_V2_SECRET: "${ELECTROCO_V2_SECRET:-electroco-demo-secret}"
+      AQUACO_URL: "http://mock-billers:9000/aquaco"
+      TOPUPNET_URL: "http://mock-billers:9000/topupnet"
+      CALLBACK_BASE_URL: "http://paylink-api:8080"
+      SETTLEMENT_URL: "http://mock-billers:9000/settlement"
+      FLYWAY_LOCATIONS: "filesystem:/app/migrations"
     ports:
       - "${APP_PORT:-8080}:8080"
 

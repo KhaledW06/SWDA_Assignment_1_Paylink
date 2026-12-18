@@ -68,4 +68,16 @@ class NotificationServiceTest {
             verify(gateway, times(2)).send(any(), any(), any());   // SMS + PUSH
         }
     }
+
+    @Test
+    void refundSmsTellsTheCustomerWhy() {
+        NotificationService service = new NotificationService(mock(SmsGateway.class), mock(JdbcTemplate.class), 0, 0);
+        PaymentFinishedEvent refunded = new PaymentFinishedEvent(UUID.randomUUID(), "R9", UUID.randomUUID(),
+                "REFUNDED", "AQ-422 Amount is above the bill amount", new BigDecimal("122.50"), Instant.now());
+
+        String text = service.textFor(refunded);
+
+        org.junit.jupiter.api.Assertions.assertTrue(text.contains("AQ-422 Amount is above the bill amount"), text);
+        org.junit.jupiter.api.Assertions.assertTrue(text.contains("122.50 EGP is back in your wallet"), text);
+    }
 }

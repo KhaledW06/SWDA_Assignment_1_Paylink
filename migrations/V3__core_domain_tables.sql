@@ -1,6 +1,7 @@
 -- V3: core money & catalog tables (Accounts and Wallet, Biller Catalog,
 -- Fees and Commissions, Fraud Checks, Payment history, Audit, Reconciliation).
 -- Dialect: SQL Server (same as V1/V2).
+-- GO separates batches: SQL Server cannot use a column in the same batch that adds it.
 -- Rule: every money column is DECIMAL(18,2); no FLOAT/REAL anywhere.
 
 ------------------------------------------------------------------------
@@ -11,10 +12,12 @@ ALTER TABLE users ADD
   account_type        NVARCHAR(16) NOT NULL CONSTRAINT df_users_account_type DEFAULT 'CUSTOMER',
   verification_level  NVARCHAR(16) NOT NULL CONSTRAINT df_users_verification DEFAULT 'BASIC',
   blocked             BIT          NOT NULL CONSTRAINT df_users_blocked DEFAULT 0;
+GO
 
 ALTER TABLE users ADD
   CONSTRAINT chk_users_account_type CHECK (account_type IN ('CUSTOMER', 'AGENT', 'SYSTEM')),
   CONSTRAINT chk_users_verification CHECK (verification_level IN ('BASIC', 'VERIFIED'));
+GO
 
 -- Ledger is append-only. "amount" moves the available balance,
 -- "held_amount" moves the held balance. Balances = SUM over entries (FR-5).
@@ -23,12 +26,15 @@ ALTER TABLE ledger_entries ADD
   reference    NVARCHAR(64)   NULL,
   created_by   NVARCHAR(128)  NOT NULL CONSTRAINT df_ledger_created_by DEFAULT 'system',
   reason       NVARCHAR(255)  NULL;
+GO
 
 ALTER TABLE ledger_entries ADD
   CONSTRAINT chk_ledger_entry_type CHECK (entry_type IN
     ('TOP_UP', 'HOLD', 'RELEASE', 'CHARGE', 'FEE_INCOME', 'COMMISSION', 'REFUND'));
+GO
 
 CREATE INDEX ix_ledger_wallet ON ledger_entries (wallet_id, created_at);
+GO
 
 -- Temporary blocks (velocity rule: 10 minutes) and manual blocks by support (FR-19, FR-21)
 CREATE TABLE account_blocks (
@@ -39,15 +45,18 @@ CREATE TABLE account_blocks (
   blocked_from  DATETIMEOFFSET NOT NULL DEFAULT SYSDATETIMEOFFSET(),
   blocked_until DATETIMEOFFSET NULL      -- NULL = until unblocked by support
 );
+GO
 
 ------------------------------------------------------------------------
 -- Biller Catalog (FR-6, FR-7)
 ------------------------------------------------------------------------
 ALTER TABLE billers ADD
   category NVARCHAR(32) NOT NULL CONSTRAINT df_billers_category DEFAULT 'ELECTRICITY';
+GO
 
 ALTER TABLE billers ADD
   CONSTRAINT chk_billers_category CHECK (category IN ('ELECTRICITY', 'WATER', 'MOBILE_TOPUP', 'INTERNET'));
+GO
 
 CREATE TABLE biller_services (
   id          BIGINT IDENTITY(1,1) PRIMARY KEY,
@@ -60,6 +69,7 @@ CREATE TABLE biller_services (
   CONSTRAINT uq_biller_services_code UNIQUE (biller_id, code),
   CONSTRAINT chk_biller_services_range CHECK (min_amount > 0.00 AND max_amount >= min_amount)
 );
+GO
 
 CREATE TABLE biller_service_fields (
   id          BIGINT IDENTITY(1,1) PRIMARY KEY,
@@ -70,6 +80,7 @@ CREATE TABLE biller_service_fields (
   required    BIT           NOT NULL DEFAULT 1,
   CONSTRAINT uq_service_field UNIQUE (service_id, field_name)
 );
+GO
 
 ------------------------------------------------------------------------
 -- Fees and Commissions (FR-16, FR-17, FR-24): values are data, not code
@@ -88,6 +99,7 @@ CREATE TABLE fee_rules (
   updated_at     DATETIMEOFFSET NOT NULL DEFAULT SYSDATETIMEOFFSET(),
   CONSTRAINT chk_fee_rules_strategy CHECK (strategy IN ('FIXED', 'PERCENTAGE', 'TIERED'))
 );
+GO
 
 CREATE TABLE promotions (
   id          BIGINT IDENTITY(1,1) PRIMARY KEY,
@@ -97,6 +109,7 @@ CREATE TABLE promotions (
   created_by  NVARCHAR(128)  NOT NULL,
   CONSTRAINT chk_promotion_window CHECK (ends_at > starts_at)
 );
+GO
 
 -- Generic key/value settings: limits, velocity rule, commission rate, timeouts
 CREATE TABLE system_configs (
@@ -106,6 +119,7 @@ CREATE TABLE system_configs (
   updated_by   NVARCHAR(128)  NOT NULL DEFAULT 'system',
   updated_at   DATETIMEOFFSET NOT NULL DEFAULT SYSDATETIMEOFFSET()
 );
+GO
 
 INSERT INTO system_configs (config_key, config_value, description) VALUES
   ('limits.daily.basic',          '5000.00',  'Daily payment limit for BASIC accounts (EGP)'),
@@ -116,12 +130,14 @@ INSERT INTO system_configs (config_key, config_value, description) VALUES
   ('fraud.velocity.window-seconds','60',      'Velocity window'),
   ('fraud.velocity.block-minutes','10',       'Block duration after the velocity rule fires'),
   ('commission.agent-rate',       '0.40',     'Agent commission as a share of the service fee');
+GO
 
 INSERT INTO fee_rules (category, strategy, fixed_fee, percentage, minimum_fee, tier_threshold, fee_up_to, fee_above) VALUES
   ('ELECTRICITY',  'FIXED',      2.50, NULL,     NULL, NULL,   NULL, NULL),
   ('WATER',        'FIXED',      2.50, NULL,     NULL, NULL,   NULL, NULL),
   ('MOBILE_TOPUP', 'PERCENTAGE', NULL, 0.015000, 1.00, NULL,   NULL, NULL),
   ('INTERNET',     'TIERED',     NULL, NULL,     NULL, 200.00, 2.00, 4.00);
+GO
 
 ------------------------------------------------------------------------
 -- Payment Processing support tables (FR-10, FR-11, FR-20)
@@ -131,8 +147,10 @@ ALTER TABLE payments ADD
   agent_id        BIGINT       NULL REFERENCES users(id),
   service_id      BIGINT       NULL REFERENCES biller_services(id),
   failure_reason  NVARCHAR(255) NULL;
+GO
 
 CREATE UNIQUE INDEX uq_payments_reference ON payments (reference) WHERE reference IS NOT NULL;
+GO
 
 CREATE TABLE payment_state_history (
   id          BIGINT IDENTITY(1,1) PRIMARY KEY,
@@ -144,6 +162,7 @@ CREATE TABLE payment_state_history (
   CONSTRAINT chk_psh_to_state CHECK (to_state IN
     ('INITIATED', 'FUNDS_HELD', 'REJECTED', 'SENT_TO_BILLER', 'COMPLETED', 'FAILED', 'UNKNOWN', 'REFUNDED'))
 );
+GO
 
 CREATE TABLE idempotency_keys (
   idempotency_key NVARCHAR(128)  NOT NULL PRIMARY KEY,
@@ -153,6 +172,7 @@ CREATE TABLE idempotency_keys (
   response_body   NVARCHAR(MAX)  NULL,
   created_at      DATETIMEOFFSET NOT NULL DEFAULT SYSDATETIMEOFFSET()
 );
+GO
 
 -- Detects duplicate TopUpNet callbacks (hard case #6)
 CREATE TABLE biller_callbacks (
@@ -163,6 +183,7 @@ CREATE TABLE biller_callbacks (
   received_at  DATETIMEOFFSET NOT NULL DEFAULT SYSDATETIMEOFFSET(),
   CONSTRAINT uq_biller_callback UNIQUE (biller_id, external_ref, status)
 );
+GO
 
 ------------------------------------------------------------------------
 -- Audit (FR-25): who, when, what, why
@@ -177,8 +198,10 @@ CREATE TABLE audit_logs (
   reason       NVARCHAR(255)  NULL,
   created_at   DATETIMEOFFSET NOT NULL DEFAULT SYSDATETIMEOFFSET()
 );
+GO
 
 CREATE INDEX ix_audit_target ON audit_logs (target_type, target_id);
+GO
 
 ------------------------------------------------------------------------
 -- Reconciliation (FR-26)
@@ -193,6 +216,7 @@ CREATE TABLE reconciliation_reports (
   created_at      DATETIMEOFFSET NOT NULL DEFAULT SYSDATETIMEOFFSET(),
   CONSTRAINT uq_recon_report UNIQUE (biller_id, settlement_date)
 );
+GO
 
 CREATE TABLE reconciliation_items (
   id               BIGINT IDENTITY(1,1) PRIMARY KEY,
@@ -205,3 +229,4 @@ CREATE TABLE reconciliation_items (
   difference_type  NVARCHAR(32)   NOT NULL,   -- MISSING_AT_BILLER, MISSING_AT_PAYLINK, STATE_MISMATCH, AMOUNT_MISMATCH
   resolved         BIT            NOT NULL DEFAULT 0
 );
+GO
