@@ -364,33 +364,14 @@ A simple step-by-step explanation covering:
 
 ---
 
-## Phase 2 — Abdelrahman (Architecture Lead: core money domain)
+## Phase 2 — Abdelrahman (Architecture Lead)
 
-Tool for all rows: **Claude Code desktop app, model Claude Opus 5.5**. Session date 2026-12-18.
-The request was given in Egyptian Arabic, together with the three PDFs (student brief, Phase 1
-plan, Phase 2 plan) and the repository. The rows below record what the AI produced and what was
-corrected. Rows marked *self-caught* were caught by the session's own lint or test runs.
+Tool for all rows: **Claude Code desktop app, model Claude Opus 5.5**, 2026-12-18. Each row is a
+place where the AI's first answer was wrong or risky and how it was corrected.
 
 | # | Date | Author | Stage | Prompt (summary) | Summary of answer | Verdict and why |
 |---|---|---|---|---|---|---|
-| 1 | 2026-12-18 | Abdelrahman | Refactoring (Strategy) | Refactor the fee `switch` into Strategy, keep tests unchanged | `FeeCalculator` called `apply()` from the constructor of a non-final class | **Fixed** (self-caught): `-Xlint:all` warned about a `this` escape; class made `final` |
-| 2 | 2026-12-18 | Abdelrahman | Implementation (hard case #3) | Release the hold and refund a Failed payment | First draft called `payment.refund()` on non-Failed payments only to make it throw | **Fixed** (self-caught in review): side-effect trick replaced by an explicit `IllegalPaymentStateException` |
-| 3 | 2026-12-18 | Abdelrahman | Testing (hard case #4) | Prove two concurrent payments cannot overdraw a wallet | 50× repeated two-thread race + a 20-thread race on `PaymentFundsService.reserve` | **Accepted**: checked with a mutation. With the wallet lock removed, 47 of 51 runs failed, so the test really detects the race |
-| 4 | 2026-12-18 | Abdelrahman | ADR 0002 | Write the module-communication ADR | Draft said Reconciliation *already* consumes payment events | **Fixed**: that consumer does not exist yet; reworded as planned work |
-| 5 | 2026-12-18 | Abdelrahman | Commit message | Describe the REST wiring commit | Message says "19 REST endpoints" | **Fixed in the PR description**: the real count is 20 (5 accounts, 3 wallet, 8 catalog, 3 fees, 1 audit) |
-
-
-## Phase 2 — Abdelrahman: completing the remaining modules
-
-Same tool and model (Claude Code desktop app, Claude Opus 5.5), 2026-12-18. Request (Egyptian
-Arabic): "do everything still missing in the whole project, one pushed commit at a time".
-
-| # | Date | Author | Stage | Prompt (summary) | Summary of answer | Verdict and why |
-|---|---|---|---|---|---|---|
-| 6 | 2026-12-18 | Abdelrahman | Biller Integration (Adapter) | One adapter per biller behind one interface; timeouts become results | Shared HTTP helper with one `escape()` used for both JSON and XML (turned `<` into `&lt;` in JSON) | **Fixed**: split into `escapeJson` / `escapeXml`; JSON bodies must not carry XML entities |
-| 7 | 2026-12-18 | Abdelrahman | Payment orchestration | Handle TopUpNet's "accepted" then callback | Recorded "waiting for callback" after the biller call even if the callback had already completed the payment | **Fixed**: only recorded while still `SentToBiller`; history must not contradict the state |
-| 8 | 2026-12-18 | Abdelrahman | Retries (Command) | Re-query Unknown payments after 1, 5, 15 min | Helper and command method both named `describe`, clashing inside the inner class | *Self-caught* (compile error); helper renamed `reasonOf` |
-| 9 | 2026-12-18 | Abdelrahman | Retries (Command) | What to do when the biller says "no such payment" on re-query | Option of treating `NOT_FOUND` as a refusal and refunding | **Rejected**: brief 2.5 says Unknown is refunded only when the system is sure; only reconciliation may fail it |
-| 11 | 2026-12-18 | Abdelrahman | Change request doc | List the files ElectroCo v2 changed | Doc quoted the commit hash, which changed when the commit was amended | **Fixed**: the doc now tells how to find the commit by its message instead of a hash |
-| 12 | 2026-12-18 | Abdelrahman | CI lint step | Add "compiler warnings are errors" to the pipeline | Checked locally with an incremental build, which compiled nothing and showed no warnings; CI failed on an existing warning | **Fixed**: `serialVersionUID` added; lesson: verify lint on a clean build |
-| 13 | 2026-12-18 | Abdelrahman | Commit hygiene | One commit per piece of work | Deploy scripts staged early ended up in the OpenAPI commit | **Accepted with note**: pushed history was not rewritten; the commit message of the CI commit lists them |
+| 1 | 2026-12-18 | Abdelrahman | Implementation (hard case #3) | Release the hold and refund a Failed payment | First draft called `payment.refund()` on non-Failed payments only to make it throw | **Fixed** (self-caught in review): side-effect trick replaced by an explicit `IllegalPaymentStateException` |
+| 2 | 2026-12-18 | Abdelrahman | Biller Integration (Adapter) | One adapter per biller behind one interface; timeouts become results | Shared HTTP helper with one `escape()` used for both JSON and XML (turned `<` into `&lt;` in JSON) | **Fixed**: split into `escapeJson` / `escapeXml`; JSON bodies must not carry XML entities |
+| 3 | 2026-12-18 | Abdelrahman | Retries (Command) | What to do when the biller says "no such payment" on re-query | Option of treating `NOT_FOUND` as a refusal and refunding | **Rejected**: brief 2.5 says Unknown is refunded only when the system is sure; only reconciliation may fail it |
+| 4 | 2026-12-18 | Abdelrahman | CI lint step | Add "compiler warnings are errors" to the pipeline | Checked locally with an incremental build, which compiled nothing and showed no warnings; CI failed on an existing warning | **Fixed**: `serialVersionUID` added; lesson: verify lint on a clean build |
