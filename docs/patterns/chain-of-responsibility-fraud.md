@@ -37,13 +37,11 @@ An abstract `FraudRule` with `linkWith(next)` and a final template method `check
 
 ## Critique of the AI answer
 
-> ✍️ **Abdelrahman: review these points and rewrite them in your own words before submission.**
-
-1. **Order is a business decision, not a detail.** Velocity is last, so attempts already rejected for amount or daily limit do not count towards the 5-in-60 s rule. That is our reading of the brief ("payments", not "attempts"). It is recorded here because the AI did not flag it.
-2. **Memory growth.** `VelocityRule` keeps a deque per account forever. Old timestamps are trimmed only when that same account pays again. With millions of accounts this leaks. A scheduled cleanup or a cache with expiry would fix it.
-3. **Chain built in code.** The order is hard-coded in the `FraudCheckService` constructor. Reading the rule list from config would let an admin disable a rule. We did not need that, so it was not added.
-4. **Single instance only.** Velocity blocks are in memory. With two API containers, each would count separately. The `account_blocks` table (V3) is where they should live.
-5. **Checked:** `check()` is `final`, so a subclass cannot skip the forwarding logic, and every rule returns a reason string the customer can read (FR-18).
+1. **The AI did not tell me the order matters.** Velocity is the last rule, so a payment that is already rejected for amount or daily limit is not counted in "5 payments in 60 seconds". I understood the brief as counting payments, not attempts, so I kept it, but the AI never mentioned this choice.
+2. **Memory keeps growing.** `VelocityRule` keeps a list of times for every account and only cleans it when the same account pays again. With millions of accounts this is a memory leak. It needs a cleanup job or a cache that expires.
+3. **The order is written in code.** The chain is built in the `FraudCheckService` constructor. If the admin wants to turn a rule off, we must change code. We did not need that, so I left it.
+4. **Works on one server only.** The velocity blocks are in memory. If we run two API containers, each one counts alone. They should be saved in the `account_blocks` table (V3).
+5. **What I checked myself:** `check()` is `final`, so no rule can skip passing to the next one, and every rule gives the customer a clear reason (FR-18).
 
 ## Final code
 

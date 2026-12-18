@@ -51,13 +51,11 @@ strategies from `FeeProperties` and adds `apply(...)` so an admin can swap setti
 
 ## Critique of the AI answer
 
-> ✍️ **Abdelrahman: review these points and rewrite them in your own words before submission.**
-
-1. **Lint warning, fixed.** The first version called `apply(...)` from the constructor of a non-final class. `-Xlint:all` reported a possible `this` escape. Fixed by making `FeeCalculator` `final`.
-2. **Promotion as a wrapper is a little heavy.** Wrapping all four strategies in `PromotionFeeStrategy` (a decorator inside a strategy) works. A single `if` in `FeeCalculator` would also work, but the wrapper keeps the calculator free of rule logic, so it was kept.
-3. **Not fully open/closed.** `FeeProperties` has one field per category, and `apply(...)` maps categories by hand. A fifth category still edits two places. Building strategies from the `fee_rules` table (V3) would fix this.
-4. **Two volatile fields swapped separately.** `apply` sets `strategies` then `properties`. A reader can, for a moment, see new strategies with the old commission rate. This is acceptable for an admin edit, but a single immutable holder object would be cleaner.
-5. **Checked:** no `double` anywhere, and rounding happens once in `FeeCalculator.money(...)`, not in each strategy.
+1. **It had a warning I had to fix.** The AI called `apply(...)` inside the constructor, and the class was not `final`. The compiler (`-Xlint:all`) warned that `this` can escape before the object is ready. I made `FeeCalculator` `final` and the warning went away.
+2. **The promotion part is a bit too much.** The AI wrapped every strategy inside `PromotionFeeStrategy`. One `if` in the calculator would also work. I kept the wrapper because it keeps all the fee rules out of `FeeCalculator`, but it is more classes than we really need.
+3. **It is not fully open/closed.** If we add a fifth category, we still have to edit `FeeProperties` and `apply(...)`. So "add a class and done" is not 100% true. Reading the rules from the `fee_rules` table would fix this.
+4. **Small timing risk when the admin changes fees.** `apply` updates the strategies first and the properties second. For a very short moment a payment could use the new fee with the old commission rate. It is rare and only happens on an admin edit, but putting both in one object would be safer.
+5. **What I checked myself:** there is no `double` anywhere, and rounding happens in one place only (`FeeCalculator.money`), not inside each strategy.
 
 ## Final code
 
